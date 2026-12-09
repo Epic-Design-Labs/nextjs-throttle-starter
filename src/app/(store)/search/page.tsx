@@ -11,12 +11,16 @@ export const metadata: Metadata = {
 }
 
 interface SearchPageProps {
-  searchParams: Promise<{ q?: string; page?: string }>
+  searchParams: Promise<{ q?: string; search_query?: string; page?: string }>
 }
 
 export default async function SearchPage({ searchParams }: SearchPageProps) {
   const params = await searchParams
-  const query = params.q ?? ""
+  // `search_query` is BigCommerce's parameter name. Stores migrating from
+  // BigCommerce have it in inbound links, bookmarks and search-engine results;
+  // reading it here (with /search.php redirected in src/lib/redirects.ts) means
+  // those keep working instead of landing on an empty search page.
+  const query = params.q ?? params.search_query ?? ""
   const page = Number(params.page) || 1
 
   const hasQuery = query.trim().length > 0
@@ -40,11 +44,19 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
 
       {hasQuery && results && (
         <div className="mt-8">
+          {/* The {" "} entries are load-bearing: without them JSX collapses the
+              line into "12results for" / "resultsfor". */}
           <p className="text-sm text-muted-foreground">
             {results.pagination.total}{" "}
-            {results.pagination.total === 1 ? "result" : "results"} for &quot;
-            {query}&quot;
+            {results.pagination.total === 1 ? "result" : "results"}{" "}
+            for &quot;{results.correctedQuery ?? query}&quot;
           </p>
+          {results.correctedQuery && (
+            <p className="mt-1 text-sm text-muted-foreground">
+              No matches for &quot;{query}&quot;. Showing results for &quot;
+              {results.correctedQuery}&quot; instead.
+            </p>
+          )}
           <div className="mt-6">
             <ProductGrid products={results.items} />
           </div>

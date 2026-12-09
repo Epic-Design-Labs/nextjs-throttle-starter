@@ -107,6 +107,13 @@ export interface Product {
   rating: number
   reviewCount: number
   featured: boolean
+  /**
+   * Merchandising order for search results: lower sorts first, absent sorts
+   * last. It only ever BREAKS TIES between equally relevant matches - it never
+   * lifts a weaker match above a stronger one. Map a backend's own sort-order
+   * field onto it (BigCommerce sort order, a PIM's search weight).
+   */
+  searchWeight?: number
   createdAt: string
   updatedAt: string
 }
@@ -296,6 +303,12 @@ export interface PaginationMeta {
 export interface PaginatedResult<T> {
   items: T[]
   pagination: PaginationMeta
+  /**
+   * Set when the original query found nothing and a typo-corrected retry did,
+   * so the page can say "no matches for X - showing results for Y". Absent on
+   * an ordinary search.
+   */
+  correctedQuery?: string
 }
 
 // --- Filtering & Sorting ---

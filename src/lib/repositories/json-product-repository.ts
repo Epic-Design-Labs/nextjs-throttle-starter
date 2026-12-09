@@ -7,8 +7,18 @@ import type {
   PaginatedResult,
 } from "@/types"
 import data from "@/data/products.json"
+import { searchProducts } from "@/lib/search"
+import type { Brand, Category } from "@/types"
 
 const products = data.products as Product[]
+const categories = data.categories as Category[]
+const brands = ((data as { brands?: Brand[] }).brands ?? []) as Brand[]
+
+/**
+ * Category and brand names for the search index, so a shopper typing
+ * "headphones" or a brand finds products whose NAME never says it.
+ */
+const searchContext = { categories, brands }
 
 function applyFilters(items: Product[], filters?: ProductFilters): Product[] {
   if (!filters) return items
@@ -42,14 +52,11 @@ function applyFilters(items: Product[], filters?: ProductFilters): Product[] {
     )
   }
 
-  if (filters.search) {
-    const query = filters.search.toLowerCase()
-    result = result.filter(
-      (p) =>
-        p.name.toLowerCase().includes(query) ||
-        p.description.toLowerCase().includes(query) ||
-        p.tags.some((t) => t.toLowerCase().includes(query))
-    )
+  if (filters.search !== undefined) {
+    // Goes through the shared module (src/lib/search), so /shop?q=, /search
+    // and the header quick search all rank identically. A query with no usable
+    // terms returns nothing rather than silently dropping the filter.
+    result = searchProducts(result, filters.search, searchContext).items
   }
 
   if (filters.tags && filters.tags.length > 0) {
@@ -145,8 +152,16 @@ export const jsonProductRepository: ProductRepository = {
   },
 
   async search(query, pagination) {
-    const filtered = applyFilters(products, { search: query })
-    return paginate(filtered, pagination)
+    // Not applyFilters: this path keeps `correctedQuery` so /search can say
+    // "no matches for X - showing results for Y".
+    const active = products.filter((p) => p.status === "active")
+    const { items, correctedQuery } = searchProducts(
+      active,
+      query,
+      searchContext
+    )
+    const result = paginate(items, pagination)
+    return correctedQuery ? { ...result, correctedQuery } : result
   },
 
   async findVariant(variantId) {
