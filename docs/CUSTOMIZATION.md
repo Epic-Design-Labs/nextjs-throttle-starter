@@ -122,6 +122,83 @@ Two more worth settling before writing the client: is CORS origin-locked (so the
 
 `CategoryRepository` and `BrandRepository` follow the same shape; the interfaces are in `src/types/index.ts`.
 
+## Site Search
+
+All four entry points - the header's search icon, Ctrl+K, `/search`, and
+`/shop?q=` - go through one module, `src/lib/search/`. They rank identically
+because they are the same code: the header modal calls `/api/search`, which
+calls the same repository method `/search` does.
+
+What it does out of the box, with no configuration:
+
+- **AND across terms, any order, partial words.** "wireless headphones" and
+  "headphones wireless" find the same thing; "wire head" still finds it.
+- **Category and brand names.** Searching "headphones" or "Volt Audio" finds
+  products whose own name never says it. Most backends only match a product
+  name, so this is usually the single biggest improvement to a store's results.
+- **Plurals.** "beanies" finds the Beanie; "assemblies" finds an Assembly.
+- **SKUs**, exact or prefix, ranked first - and punctuation-insensitive, so
+  `WH-BLK-001`, `wh blk 001` and `whblk001` are the same SKU.
+- **A typo retry.** "headphnes" returns headphones with a "showing results for"
+  note, rather than an empty page.
+- **Wildcards stripped.** A query of `%` returns nothing. Many backends search
+  with a SQL `LIKE`, where `%` matches everything - on one project a bare `%`
+  returned the entire catalog.
+
+### Adding store-specific aliases
+
+Edit **`src/lib/search/aliases.ts`**. It is the only file in the module meant to
+be edited per store, and it ships empty. There are two hooks:
+
+**`REWRITES`** rewrite the raw query before it is split into terms. Use them
+when shoppers type something the catalog spells differently:
+
+```ts
+export const REWRITES: Rewrite[] = [
+  // "12 valve" / "24-valve" -> 12v / 24v, because the names say "12V".
+  [/\b(12|24)[\s-]*valves?\b/g, "$1v"],
+  // Two words the catalog writes as one.
+  [/\bborg[\s-]*warner\b/g, "borgwarner"],
+]
+```
+
+Anchor them with `\b` and the `g` flag, or you will rewrite the middle of
+a word.
+
+**`TERM_FORMS`** map one term to every spelling that should match it:
+
+```ts
+export const TERM_FORMS: TermForms = {
+  // The catalog says both "4th Gen" and "4G"; shoppers type either.
+  "4thgen": ["4th gen", "4g"],
+  borgwarner: ["borgwarner", "borg warner"],
+}
+```
+
+Two rules worth knowing:
+
+- A term listed in `TERM_FORMS` opts **out** of automatic singular/plural
+  handling, so list every form you want, including the term itself.
+- Keep both lists short. They patch naming, they are not a synonym engine. If
+  shoppers keep searching a word the catalog never uses, the better fix is
+  usually to put that word in a product name or a category name.
+
+Model numbers typed with a space or dash ("s 400", "HE-351") are joined
+automatically - that is not store-specific, so it ships enabled.
+
+### Merchandising
+
+`Product.searchWeight` (lower first, absent last) orders results that are
+**equally relevant**. It only ever breaks ties; it never lifts a weaker match
+above a stronger one. Map a backend's own sort-order field onto it.
+
+### Pointing search at a real backend
+
+`src/lib/repositories/api-product-repository.template.ts` shows the shape: ask
+the API once per term, intersect the results, then rank locally with
+`searchProducts()` - and **pass it your categories and brands**, or a shopper
+typing a category or brand name finds nothing.
+
 ## Blog & Pages (Markdown)
 
 Blog posts and CMS pages are plain markdown files — no CMS required:

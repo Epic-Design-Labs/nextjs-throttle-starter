@@ -5,6 +5,7 @@ import {
   fetchRetryOptionsFromEnv,
   fetchWithRetry,
 } from "@/lib/http/fetch-with-retry"
+import { searchProducts, searchTerms } from "@/lib/search"
 import type {
   PaginatedResult,
   PaginationParams,
@@ -340,8 +341,60 @@ export const apiProductRepository: ProductRepository = {
     query: string,
     pagination?: PaginationParams
   ): Promise<PaginatedResult<Product>> {
-    if (!query.trim()) return emptyPage<Product>(pagination)
-    return this.list({ search: query }, undefined, pagination)
+    // Terms, not the raw string. Shoppers type words in any order, so each term
+    // is asked for separately and only products matching EVERY term are kept -
+    // an AND across terms, each still a partial match. searchTerms also strips
+    // SQL LIKE wildcards: on one project a bare "%" returned the whole catalog.
+    const terms = searchTerms(query)
+    if (terms.length === 0) return emptyPage<Product>(pagination)
+
+    // One request per term. Most catalog APIs only match a product NAME, which
+    // is why the ranking below also reads categories and brands locally.
+    const perTerm = await Promise.all(
+      terms.map((term) =>
+        this.list({ search: term }, undefined, { page: 1, limit: 200 }).then(
+          (r) => r.items
+        )
+      )
+    )
+
+    // Intersect on the smallest list.
+    const [smallest, ...others] = [...perTerm].sort((a, b) => a.length - b.length)
+    const otherIds = others.map((list) => new Set(list.map((p) => p.id)))
+    const matched = (smallest ?? []).filter((p) =>
+      otherIds.every((ids) => ids.has(p.id))
+    )
+
+    // Rank with the shared module so this adapter orders results exactly like
+    // the JSON repository, /search and the header quick search.
+    // SUPPLY THE CATEGORIES AND BRANDS: without them a shopper typing a
+    // category or brand name finds nothing, which is the single most common
+    // complaint about a storefront's search.
+    const ranked = searchProducts(matched, query, {
+      /* categories: await categoryRepository.list(), */
+      /* brands: await brandRepository.list(), */
+    })
+
+    const page = pagination?.page ?? 1
+    const limit = pagination?.limit ?? 24
+    const total = ranked.items.length
+    const totalPages = Math.max(1, Math.ceil(total / limit))
+    const start = (page - 1) * limit
+
+    return {
+      items: ranked.items.slice(start, start + limit),
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages,
+        hasNext: page < totalPages,
+        hasPrev: page > 1,
+      },
+      ...(ranked.correctedQuery
+        ? { correctedQuery: ranked.correctedQuery }
+        : {}),
+    }
   },
 
   async findVariant(variantId: string) {

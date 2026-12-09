@@ -27,6 +27,16 @@ export const redirects: RedirectRule[] = [
     permanent: true,
   },
 
+  // BigCommerce's search URL. Inbound links, bookmarks and indexed results
+  // point at /search.php?search_query=..., and query strings are carried over
+  // by the redirect, so they land on /search with the query intact. The search
+  // page reads `search_query` as well as `q` for the same reason.
+  {
+    source: "/search.php",
+    destination: "/search",
+    permanent: true,
+  },
+
   // Legacy URL patterns from earlier ecommerce platforms — these are common
   // paths that Shopify, WooCommerce, etc. use. Uncomment as needed when
   // migrating from another platform.
