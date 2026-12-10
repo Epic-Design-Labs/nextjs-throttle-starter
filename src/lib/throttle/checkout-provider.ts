@@ -13,6 +13,7 @@ import {
   setCartShippingAddress,
 } from "./cart"
 import { cancelCheckoutSession, createCartBackedSession } from "./sessions"
+import { repriceLines } from "@/lib/checkout/reprice"
 import {
   THROTTLE_SIGNATURE_HEADER,
   verifyThrottleSignature,
@@ -64,6 +65,22 @@ export const throttleCheckoutProvider: CheckoutProvider = {
 
     const shippingAddress = toThrottleAddress(customer?.shippingAddress)
 
+    // Every line is priced from the catalog BEFORE anything is written
+    // upstream. The request body chooses which variant and how many; it never
+    // decides what the buyer is charged. This used to pass `item.price`
+    // straight through, so a crafted POST could check out any item at any
+    // price. See src/lib/checkout/reprice.ts.
+    //
+    // Resolved up front, even on the reuse path that does not need it, so a
+    // line that has since gone away or lost its price fails the checkout here
+    // rather than at payment.
+    const lines = await repriceLines(
+      cart.items.map((item) => ({
+        variantId: item.variantId,
+        quantity: item.quantity,
+      }))
+    )
+
     // Reuse the cart the buyer's been adding to all session if the
     // client passed it; only fall back to building from local items
     // when there isn't one yet (first-time flow / cart was cleared).
@@ -86,20 +103,7 @@ export const throttleCheckoutProvider: CheckoutProvider = {
           customerEmail: customer.email,
           shippingAddress,
         })
-        await addCartItems(
-          fresh.id,
-          cart.items.map((item) => ({
-            name: item.variantName
-              ? `${item.name} — ${item.variantName}`
-              : item.name,
-            unitPrice: item.price,
-            quantity: item.quantity,
-            referenceId: item.variantId,
-            imageUrl: item.image.url,
-            description: item.image.alt,
-            metadata: { productId: item.productId, slug: item.slug },
-          }))
-        )
+        await addCartItems(fresh.id, lines)
         throttleCartId = fresh.id
       }
     } else {
@@ -108,20 +112,7 @@ export const throttleCheckoutProvider: CheckoutProvider = {
         customerEmail: customer?.email,
         shippingAddress,
       })
-      await addCartItems(
-        throttleCart.id,
-        cart.items.map((item) => ({
-          name: item.variantName
-            ? `${item.name} — ${item.variantName}`
-            : item.name,
-          unitPrice: item.price,
-          quantity: item.quantity,
-          referenceId: item.variantId,
-          imageUrl: item.image.url,
-          description: item.image.alt,
-          metadata: { productId: item.productId, slug: item.slug },
-        }))
-      )
+      await addCartItems(throttleCart.id, lines)
       throttleCartId = throttleCart.id
     }
 
