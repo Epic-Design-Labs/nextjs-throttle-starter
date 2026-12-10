@@ -22,7 +22,9 @@ export const shopLinks: NavItem[] = [
 export const accountLinks: NavItem[] = [
   { name: "My Account", href: "/account" },
   { name: "Wishlist", href: "/wishlist" },
-  { name: "Orders", href: "/account/orders" },
+  // Orders, addresses, saved cards and subscriptions are tabs inside
+  // /account now - the account dashboard owns its own routing.
+  { name: "Orders", href: "/account#orders" },
 ]
 
 export const infoLinks: NavItem[] = [

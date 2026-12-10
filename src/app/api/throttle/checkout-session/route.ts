@@ -1,10 +1,8 @@
-import { NextResponse, after, type NextRequest } from "next/server"
+import { NextResponse, type NextRequest } from "next/server"
 import { z } from "zod"
 import { checkoutProvider } from "@/lib/checkout"
 import { ThrottleApiError } from "@/lib/throttle"
 import { RepriceError } from "@/lib/checkout/reprice"
-import { authProvider, isClerkConfigured } from "@/lib/auth"
-import { saveAddressIfNew } from "@/lib/throttle/customer-addresses"
 import type { Cart, CartItem } from "@/types"
 
 // `price` and `lineTotal` are accepted for the response's display subtotal
@@ -105,33 +103,14 @@ export async function POST(req: NextRequest) {
       cancelUrl: `${origin}/checkout`,
     })
 
-    // Remember the buyer's shipping address on their Throttle customer
-    // so it prefills next time. Runs after the response is sent (no
-    // checkout latency), best-effort, and only for signed-in buyers —
-    // the customer id comes from the session, never the request body,
-    // so a guest can't write to someone else's customer.
-    if (isClerkConfigured) {
-      const shippingAddress = parsed.data.customer.shippingAddress
-      after(async () => {
-        try {
-          const user = await authProvider.getCurrentUser()
-          if (!user?.throttleCustomerId) return
-          await saveAddressIfNew(user.throttleCustomerId, {
-            firstName: shippingAddress.firstName,
-            lastName: shippingAddress.lastName,
-            line1: shippingAddress.line1,
-            line2: shippingAddress.line2,
-            city: shippingAddress.city,
-            state: shippingAddress.state,
-            postalCode: shippingAddress.postalCode,
-            country: shippingAddress.country,
-            phone: shippingAddress.phone,
-          })
-        } catch (err) {
-          console.warn("[throttle] checkout address auto-save skipped:", err)
-        }
-      })
-    }
+    // The buyer's address is NOT saved to their customer record here.
+    //
+    // That used to run after the response, reading the customer id from the
+    // server session. Under Throttle storefront auth there is no server
+    // session, and taking a customer id from the request body instead would
+    // let a guest write to someone else's customer. A signed-in buyer saves
+    // addresses themselves from the account area, which writes browser-direct
+    // under their own token.
 
     return NextResponse.json(session, { status: 201 })
   } catch (error) {

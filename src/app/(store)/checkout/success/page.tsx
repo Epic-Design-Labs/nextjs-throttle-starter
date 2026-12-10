@@ -1,6 +1,6 @@
 "use client"
 
-import { Suspense, useEffect, useState } from "react"
+import { Suspense } from "react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { Button } from "@/components/ui/button"
@@ -8,7 +8,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { CheckCircle } from "lucide-react"
 import { formatPrice, formatDate } from "@/lib/utils"
-import type { ThrottleOrder } from "@/lib/throttle"
+import { useAuth, useOrder } from "@/hooks/use-throttle-account"
 
 export default function CheckoutSuccessPage() {
   return (
@@ -22,42 +22,19 @@ function CheckoutSuccessContent() {
   const searchParams = useSearchParams()
   const orderId = searchParams.get("order_id")
 
-  const [order, setOrder] = useState<ThrottleOrder | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  // A signed-in buyer's order is read browser-direct, scoped by their own
+  // token. There is deliberately no server route for this: the old one took an
+  // order id and the secret key, and the ownership check it tried to do was
+  // only as good as a session the server no longer has.
+  //
+  // A guest sees the confirmation without the itemisation - the order exists
+  // and they have its number, but nothing here can prove the page belongs to
+  // them. Showing a guest their line items needs a signed, order-bound
+  // confirmation token minted at checkout; that is still to build.
+  const { isAuthenticated } = useAuth()
+  const { data: order, isLoading, error } = useOrder(orderId ?? "")
+  const loading = Boolean(orderId) && isAuthenticated && isLoading
 
-  useEffect(() => {
-    if (!orderId) {
-      setLoading(false)
-      return
-    }
-    let cancelled = false
-    setLoading(true)
-    fetch(`/api/throttle/orders/${encodeURIComponent(orderId)}`)
-      .then(async (res) => {
-        if (!res.ok) {
-          const payload = (await res.json().catch(() => null)) as
-            | { error?: { message?: string } }
-            | null
-          throw new Error(
-            payload?.error?.message ?? "Could not load order details."
-          )
-        }
-        return (await res.json()) as { order: ThrottleOrder }
-      })
-      .then(({ order }) => {
-        if (!cancelled) setOrder(order)
-      })
-      .catch((err: Error) => {
-        if (!cancelled) setError(err.message)
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [orderId])
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6 lg:px-8">
@@ -76,7 +53,22 @@ function CheckoutSuccessContent() {
         )}
 
         {error && (
-          <p className="mt-8 text-sm text-destructive">{error}</p>
+          <p className="mt-8 text-sm text-destructive">{error.message}</p>
+        )}
+
+        {orderId && !isAuthenticated && (
+          <Card className="mt-8 w-full text-left">
+            <CardContent className="space-y-2 pt-6">
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Order reference</span>
+                <span className="font-mono text-xs">{orderId}</span>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                Your receipt is on its way by email. Sign in with the address
+                you used to see the full order.
+              </p>
+            </CardContent>
+          </Card>
         )}
 
         {order && (
@@ -127,7 +119,7 @@ function CheckoutSuccessContent() {
 
         <div className="mt-8 flex gap-4">
           <Button asChild>
-            <Link href="/account/orders">View Orders</Link>
+            <Link href="/account">{isAuthenticated ? "View Orders" : "Sign In"}</Link>
           </Button>
           <Button variant="outline" asChild>
             <Link href="/shop">Continue Shopping</Link>

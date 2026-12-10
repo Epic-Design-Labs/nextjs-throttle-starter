@@ -16,6 +16,7 @@ import { formatPrice } from "@/lib/utils"
 import { Loader2 } from "lucide-react"
 import { toast } from "sonner"
 import type { CheckoutSession } from "@/types"
+import { useAddresses, useCustomer } from "@/hooks/use-throttle-account"
 
 const CHECKOUT_BASE_URL =
   process.env.NEXT_PUBLIC_THROTTLE_CHECKOUT_URL ?? "https://checkout.usethrottle.dev"
@@ -91,64 +92,43 @@ export default function CheckoutPage() {
 
   useEffect(() => setMounted(true), [])
 
-  // Prefill from session when the buyer is signed in. The /api/auth/me
-  // endpoint returns email + name from Clerk and the buyer's default
-  // saved shipping address from Throttle. No-ops when unauthenticated.
+  // Prefill a signed-in buyer's details from the buyer plane.
+  //
+  // This used to fetch /api/auth/me, a server route that read the session and
+  // the buyer's saved addresses with the secret key. There is no server
+  // session any more, so the data comes browser-direct, scoped by the buyer's
+  // own token. Guests (and every visitor when auth is unconfigured) get the
+  // signed-out stubs and the form stays empty.
+  const { data: customer } = useCustomer()
+  const { data: addresses } = useAddresses()
+
   useEffect(() => {
-    let cancelled = false
-    fetch("/api/auth/me")
-      .then(async (res) => {
-        if (!res.ok) return null
-        return (await res.json()) as {
-          user: { email: string; firstName: string | null; lastName: string | null } | null
-          defaultAddress: {
-            firstName?: string
-            lastName?: string
-            line1: string
-            line2?: string
-            city: string
-            state: string
-            postalCode: string
-            country: string
-          } | null
-        }
-      })
-      .then((payload) => {
-        if (cancelled || !payload?.user) return
-        setForm((current) => ({
-          ...current,
-          email: current.email || payload.user!.email,
-          firstName: current.firstName || payload.user!.firstName || "",
-          lastName: current.lastName || payload.user!.lastName || "",
-          ...(payload.defaultAddress
-            ? {
-                firstName:
-                  current.firstName ||
-                  payload.defaultAddress.firstName ||
-                  payload.user!.firstName ||
-                  "",
-                lastName:
-                  current.lastName ||
-                  payload.defaultAddress.lastName ||
-                  payload.user!.lastName ||
-                  "",
-                line1: current.line1 || payload.defaultAddress.line1,
-                line2: current.line2 || payload.defaultAddress.line2 || "",
-                city: current.city || payload.defaultAddress.city,
-                state: current.state || payload.defaultAddress.state,
-                postalCode: current.postalCode || payload.defaultAddress.postalCode,
-                country: current.country || payload.defaultAddress.country,
-              }
-            : {}),
-        }))
-      })
-      .catch(() => {
-        // Prefill is best-effort — silent on failure.
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [])
+    if (!customer) return
+    const preferred =
+      addresses?.find((a) => a.isDefault) ?? addresses?.[0] ?? null
+
+    setForm((current) => ({
+      ...current,
+      email: current.email || customer.email || "",
+      firstName:
+        current.firstName || preferred?.firstName || customer.firstName || "",
+      lastName:
+        current.lastName || preferred?.lastName || customer.lastName || "",
+      // The buyer plane names these differently from our form: addressLine1 /
+      // stateProvince / countryCode.
+      ...(preferred
+        ? {
+            line1: current.line1 || preferred.addressLine1 || "",
+            line2: current.line2 || preferred.addressLine2 || "",
+            city: current.city || preferred.city || "",
+            state: current.state || preferred.stateProvince || "",
+            postalCode: current.postalCode || preferred.postalCode || "",
+            country: current.country || preferred.countryCode || "",
+          }
+        : {}),
+    }))
+  }, [customer, addresses])
+
 
   // Recompute shipping + tax whenever the destination changes enough
   // to matter. Throttle answers with the available methods and tax

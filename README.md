@@ -12,9 +12,8 @@ Built by [Epic Design Labs](https://epicdesignlabs.com)
 - **Shopping Cart** — Slide-out drawer with optimistic UI, **synced to Throttle in real time** (cart materialises in Throttle on the first add and stays in sync through every quantity / remove)
 - **Wishlist** — Save products with heart icons, persisted to localStorage
 - **Checkout** — Throttle [`PaymentEmbed`](https://docs.usethrottle.dev/developers/embedded-checkout) iframe over a **cart-backed session**, **shipping form prefilled from the signed-in buyer's saved address**, live shipping + tax quoting, discount codes, server-side pricing (no client tampering)
-- **Authentication** — [Clerk](https://clerk.com) by default with a pluggable `AuthProvider` port; legacy mock auth as a fallback when Clerk env is absent
-- **Customer mirror** — Clerk users automatically upserted as Throttle customers (lazy on first server call, plus a `user.created` webhook for SSO / dashboard creations)
-- **Account** — Dashboard with recent order summary + default shipping address + active subscriptions, order history scoped to the buyer's Throttle `customerId`, addresses + payment methods **stored on the Throttle customer record**, Clerk-managed profile (email/password/2FA), reorder (whole or per-line-item)
+- **Buyer accounts** — [Throttle storefront auth](https://usethrottle.dev) (`@usethrottle/auth`): sign-in, sign-up, password reset and email verification, read browser-direct and scoped by the buyer's own token. No publishable key means the store runs signed-out; guest checkout is unaffected
+- **Account** — One route, `/account`, rendering the SDK's tabbed dashboard: profile, addresses, orders, invoices, saved cards, subscriptions and security (password + active devices)
 - **Brands** — Brand pages with product filtering
 - **Subcategories** — Nested categories with accordion mobile menu
 - **Search** — Cmd+K modal with instant results and popular searches
@@ -26,7 +25,7 @@ Built by [Epic Design Labs](https://epicdesignlabs.com)
 - **Accessibility** — Skip-to-content, focus traps, ARIA labels, keyboard navigation, 44px touch targets
 - **i18n** — next-intl with English and Spanish translations
 - **Responsive** — Mobile-first design, 1440px max-width, full-width cart/menu on mobile
-- **Security** — server-side pricing (no client price tampering), UUID validation at every dynamic route boundary (no SSRF), HMAC-SHA256 verification on both Throttle and Clerk webhooks, CSP/HSTS/X-Frame-Options via a composed proxy (Next 16 `proxy.ts`)
+- **Security** — server-side pricing (no client price tampering), UUID validation at every dynamic route boundary (no SSRF), HMAC-SHA256 verification on the Throttle webhook, CSP/HSTS/X-Frame-Options via a composed proxy (Next 16 `proxy.ts`)
 
 ## Tech Stack
 
@@ -34,7 +33,7 @@ Built by [Epic Design Labs](https://epicdesignlabs.com)
 - **TypeScript**
 - **Tailwind CSS v4** + **shadcn/ui**
 - **[Throttle SDKs](https://www.npmjs.com/org/usethrottle)** — `@usethrottle/cart`, `@usethrottle/checkout-sdk`, `@usethrottle/checkout-react`, `@usethrottle/api-client`
-- **[Clerk](https://clerk.com)** (`@clerk/nextjs`) — default auth provider, swappable
+- **[`@usethrottle/auth`](https://www.npmjs.com/package/@usethrottle/auth)** — buyer accounts, with drop-in auth and account UI
 - **Zustand** (client cart UX state + legacy auth fallback)
 - **Zod** (form / route-handler validation)
 - **next-intl** (internationalization)
@@ -83,17 +82,15 @@ Open [http://localhost:3000](http://localhost:3000).
 | `THROTTLE_STORE_ID` | UUID of the Throttle store you want carts/orders attached to. |
 | `THROTTLE_WEBHOOK_SECRET` | Returned when you create a webhook endpoint. Verifies signatures on `/api/throttle/webhook`. |
 
-**Clerk (auth)**
+**Buyer accounts (optional)**
 
-| Var | Purpose | Required |
-|-----|---------|----------|
-| `CLERK_SECRET_KEY` | Server-side secret key (`sk_…`) from your Clerk dashboard → API Keys. | for auth |
-| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Browser-safe publishable key (`pk_…`) from the same dashboard page. | for auth |
-| `CLERK_WEBHOOK_SIGNING_SECRET` | svix signing secret from Clerk → Webhooks → Endpoint settings. Required only if you provision a webhook (see [Webhooks](#webhooks)). | optional |
+| Var | Purpose |
+|-----|---------|
+| `NEXT_PUBLIC_THROTTLE_PUBLISHABLE_KEY` | Publishable key (`pk_…`) from the same Throttle store as `THROTTLE_API_KEY`. Public by design: the browser makes every buyer-scoped call and Throttle scopes it to the buyer's own token. |
 
-Without these the starter falls back to stub providers so the UI keeps rendering. **The order-read and address routes return 501 until Clerk is configured** — they refuse to identify the buyer from request input alone.
+Leave it unset and the storefront runs **permanently signed-out** — the auth and account pages say so, and guest checkout is unaffected. There is no mock sign-in fallback.
 
-The Clerk catch-all routes mount at `/auth/login` and `/auth/register`. Those paths are exposed to Clerk via committed `.env` defaults (`NEXT_PUBLIC_CLERK_SIGN_IN_URL` etc) — change them if you mount the UI elsewhere.
+Test mode enforces the origin allow-list too, despite what the SDK README says about sandbox: an unlisted origin gets `403 origin_not_allowed`. Add your preview-deploy origins.
 
 ### Allow the embed origin
 
@@ -105,16 +102,6 @@ curl -X PUT https://api.usethrottle.dev/api/v1/embed-config \
   -H "content-type: application/json" \
   -d '{"allowed_origins":["http://localhost:3000","https://your-prod-domain.com"]}'
 ```
-
-### Demo accounts (fallback only)
-
-When Clerk env vars aren't set, the auth pages fall back to a legacy mock auth driven by Zustand. The demo account below only works in that mode:
-
-| Email | Password |
-|-------|----------|
-| `demo@example.com` | `password123` |
-
-With Clerk configured, sign up via `<SignUp />` instead — this account is ignored.
 
 > The starter is built for **headless storefronts**. Merchant operations (orders, fulfillment, customers, discounts, subscriptions) live in Throttle's dashboard — there is no `/admin` section in this codebase. Clients who want an in-app admin build their own on top.
 
@@ -128,7 +115,7 @@ src/
       shop/                   # Catalog with filters
       cart/, checkout/        # Cart + Throttle PaymentEmbed checkout
       account/                # Orders, addresses, settings (auth-gated)
-      auth/                   # Clerk <SignIn /> / <SignUp /> catch-alls
+      auth/                   # One catch-all route; the SDK's AuthFlow owns the views
     api/
       account/summary/        # Aggregated dashboard payload
       throttle/
@@ -139,7 +126,6 @@ src/
         orders/               # Buyer-scoped order list + by-id (+ reorder)
         subscriptions/        # List + pause / resume / cancel
         webhook/              # Throttle event receiver (HMAC-verified)
-      webhooks/clerk/         # Clerk event receiver (svix-verified)
       auth/me/                # Buyer identity + default address (prefill)
   components/
     ui/                       # shadcn/ui + custom
@@ -160,9 +146,8 @@ src/
     redirects.ts              # Redirect rules consumed by next.config.ts
     analytics.ts              # Pluggable event hooks
     structured-data.ts        # JSON-LD builders (Product, Organization, …)
-    auth/                     # AuthProvider port + Clerk impl + demo fallback
+    auth/                     # isAuthConfigured + the publishable key
       types.ts                #   AuthProvider, AuthUser interfaces
-      clerk-provider.ts       #   default impl
       demo-provider.ts        #   stub when keys absent
       index.ts                #   picks active provider
     throttle/                 # Throttle SDK glue
@@ -186,7 +171,7 @@ src/
   types/                      # TypeScript types
   i18n/                       # next-intl config
   hooks/                      # useAuthGuard, useCurrentUser
-  proxy.ts                    # Clerk + security headers (Next 16; was middleware.ts)
+  proxy.ts                    # Security headers + CSP (Next 16; was middleware.ts)
 messages/
   en.json, es.json            # next-intl translations
 tests/
@@ -273,20 +258,19 @@ the embed's `onSucceeded`, not in the session response.
 ### Authentication + customer mirror
 
 ```
-[Buyer]  → /auth/login → Clerk <SignIn />
-         → first authenticated server call
-              → authProvider.getCurrentUser()
-                   ├─ read Clerk privateMetadata.throttleCustomerId (cache)
-                   ├─ if missing: GET  /customers/by-external/{clerkUserId}
-                   └─ if none yet: POST /customers, save id to metadata
+[Buyer]  → /auth → <AuthFlow /> from @usethrottle/auth
+         → signs in; the SDK holds the access token IN MEMORY
+         → the guest cart id is handed to Throttle and claimed for the
+           customer, so the eventual order inherits them
+              ↑ src/components/auth/auth-provider.tsx
 
-[Clerk]  → POST /api/webhooks/clerk  (user.created / user.updated)
-              ├─ svix verify against CLERK_WEBHOOK_SIGNING_SECRET
-              └─ same upsert, catches users created via SSO / dashboard
-                  before they make a server visit
+[Browser] → Throttle buyer plane, direct: orders, addresses, saved cards,
+            invoices, subscriptions, profile, sessions. Every call is
+            scoped by the buyer's own token.
 
-Subsequent /api/throttle/orders* and /api/throttle/customer-addresses*
-read throttleCustomerId from the session — never from the request body.
+There is NO server-side session. The access token never reaches the server,
+Throttle publishes no JWKS, and the SDK has no server entry point - so no
+route handler can identify a buyer, and none tries to.
 ```
 
 ### Throttle webhooks (post-payment)
@@ -312,7 +296,7 @@ read throttleCustomerId from the session — never from the request body.
 | `src/lib/throttle/subscriptions.ts` | `listSubscriptions`, `getSubscription`, `pause`/`resume`/`cancelSubscription`. |
 | `src/lib/throttle/webhook.ts` | `verifyThrottleSignature` (`X-Throttle-Signature`). |
 | `src/lib/throttle/checkout-provider.ts` | Implements the local `CheckoutProvider` interface against Throttle. |
-| `src/lib/auth/*` | `AuthProvider` port + Clerk impl + demo fallback. |
+| `src/lib/auth/index.ts` | `isAuthConfigured` + the publishable key, and why there is deliberately no server session seam. |
 | `src/lib/http/validate.ts` | `requireUuid` — boundary validation for dynamic route params; `assertSameOrigin` — lightweight CSRF guard for state-changing routes. |
 | `src/lib/http/fetch-with-retry.ts` | `fetchWithRetry` — bounded retries, jittered backoff, per-attempt timeout for adapter fetches. The demo repositories read local files, so the live caller is the adapter template below. |
 | `src/lib/repositories/api-product-repository.template.ts` | **Start here when swapping the catalog for a real API.** A `ProductRepository` with `fetchWithRetry`, two-layer caching, exact money parsing and 404-vs-outage handling already wired in, plus the day-0 questions to ask the catalog team. See [CUSTOMIZATION.md](docs/CUSTOMIZATION.md). |
@@ -325,58 +309,56 @@ read throttleCustomerId from the session — never from the request body.
 | `src/app/api/throttle/customer-payment-methods/**` | Buyer-scoped payment method list / set-default / remove. |
 | `src/app/api/throttle/orders/{,[id]}/route.ts` | Buyer-scoped order list + by-id (ownership-checked). |
 | `src/app/api/throttle/webhook/route.ts` | Throttle event receiver (HMAC-verified). |
-| `src/app/api/webhooks/clerk/route.ts` | Clerk event receiver (svix-verified). |
 | `src/app/api/auth/me/route.ts` | Returns identity + default address for checkout prefill. |
 | `src/components/checkout/throttle-payment-embed.tsx` | Wrapper around `@usethrottle/checkout-react`'s `PaymentEmbed`. |
 
-### Authentication (Clerk by default)
+### Buyer accounts (Throttle storefront auth)
 
-The starter ships with a Clerk integration so the order-read routes can identify the buyer from a server-readable session instead of trusting client-supplied query params. The auth layer is intentionally pluggable — Clerk is the default, not a requirement.
+Accounts run on `@usethrottle/auth`. The browser talks to Throttle's buyer
+plane directly and every call is scoped by the buyer's own token.
 
-**Default flow (Clerk + Throttle customer mirror)**
+**There is deliberately no server-side session seam**, and it is worth knowing
+why before anyone tries to add one back:
 
-1. Buyer signs in via `/auth/login` (renders Clerk's `<SignIn />`).
-2. On the first authenticated server call (`getCurrentUser()` in `src/lib/auth/clerk-provider.ts`):
-   - Looks up `privateMetadata.throttleCustomerId` on the Clerk user — fast path.
-   - If missing, calls Throttle's `GET /customers/by-external/{clerkUserId}` to recover.
-   - If no Throttle customer exists, `POST /customers` with the Clerk user's email + name and stores the new id back in Clerk metadata.
-3. `/api/throttle/orders*` reads that `throttleCustomerId` from the session and scopes queries to it. **No client-supplied email or customer id is ever trusted.**
+- the SDK ships no server entry point (`.`, `./react`, `./forms`,
+  `./components`, `./styles.css`);
+- the access token lives in memory in the browser client and is never written
+  to storage, so client code cannot forward it;
+- Throttle publishes no JWKS, so a forwarded token would not be locally
+  verifiable anyway.
+
+So no route handler identifies a buyer, and none tries. **Do not reintroduce a
+client-supplied customer id on a server route** — it is forgeable.
+
+What links a buyer to their order is the cart: `AuthProvider` hands the guest
+cart to Throttle at sign-in (`claimCartOnSignIn`), and `ClaimNewCarts` claims
+each new cart id while signed in — a restored session or an emptied cart would
+otherwise check out with no customer attached.
 
 **Files involved**
 
 | File | Purpose |
 |------|---------|
-| `src/lib/auth/types.ts` | `AuthProvider` interface — the seam other providers implement. |
-| `src/lib/auth/clerk-provider.ts` | Default Clerk impl. Lazily upserts Throttle customer + caches the link in `privateMetadata`. |
-| `src/lib/auth/demo-provider.ts` | Stub returned when Clerk isn't configured. `getCurrentUser()` is always `null`. |
-| `src/lib/auth/index.ts` | Picks the active provider based on env. |
-| `src/lib/throttle/customers.ts` | `createCustomer`, `getCustomer`, `getCustomerByExternalId`. |
-| `src/proxy.ts` | Composes `clerkMiddleware()` with the existing security headers; protects `/account/*` and `/api/throttle/orders/*`. (Next 16 renamed the `middleware` convention to `proxy`.) |
-| `src/app/(store)/auth/{login,register}/[[...rest]]/page.tsx` | Catch-all routes that render Clerk's `<SignIn />` / `<SignUp />`. Demo form is the fallback when Clerk env is absent. |
-| `src/hooks/use-auth-guard.ts` / `src/hooks/use-current-user.ts` | Client-side hooks. Pick between Clerk + Zustand impls at module load so React's hook rules stay satisfied. |
+| `src/lib/auth/index.ts` | `isAuthConfigured`, the publishable key, and the reasoning above. |
+| `src/components/auth/auth-provider.tsx` | Mounts `ThrottleProvider`; claims carts. Renders children untouched when unconfigured. |
+| `src/hooks/use-throttle-account.ts` | **Guarded** re-exports of the buyer-plane hooks. Import these, not the SDK's: the SDK's throw without a provider, which would white-screen `/checkout` for every guest whenever the key is missing. |
+| `src/app/(store)/auth/[[...view]]/` | One route for every auth view, via `AuthFlow`. `/auth/login`, `/auth/register` and `/auth/forgot-password` still land correctly. |
+| `src/app/(store)/account/` | One route; `AccountDashboard` renders the panels. |
 
-**Swapping to a different provider**
+**Unconfigured is a first-class state.** Without a publishable key the store
+runs signed-out: the auth and account pages say accounts are unavailable, the
+header shows a plain sign-in link, and guest checkout is unaffected. The
+previous fallback was a mock sign-in that printed working credentials on the
+page.
 
-Implement the `AuthProvider` interface and re-point the export in `src/lib/auth/index.ts`. You'll also need to replace the auth route pages with your provider's UI components. Both surfaces are small — the rest of the app only reads from the seam.
-
-```ts
-// src/lib/auth/types.ts
-export interface AuthProvider {
-  getCurrentUser(): Promise<AuthUser | null>
-}
-
-export interface AuthUser {
-  id: string                    // your provider's user id
-  email: string
-  firstName?: string
-  lastName?: string
-  throttleCustomerId?: string   // mirrored on first call
-}
-```
+**Known gap:** a guest's order confirmation shows the order reference but not
+the line items. Showing those needs a signed, order-bound confirmation token
+minted at checkout — the old server route "checked ownership" against a
+session that no longer exists.
 
 ## Webhooks
 
-Two webhook surfaces ship with the starter — both signature-verified, both safe to enable in production.
+One webhook surface ships with the starter, signature-verified and safe to enable in production.
 
 ### Throttle → `/api/throttle/webhook`
 
@@ -394,26 +376,15 @@ curl -X POST https://api.usethrottle.dev/api/v1/webhook-endpoints \
 
 Copy the returned `secret` into `THROTTLE_WEBHOOK_SECRET`.
 
-### Clerk → `/api/webhooks/clerk`
-
-Catches `user.created` / `user.updated` events that the lazy upsert misses (dashboard creates, social SSO signups). Verified via svix against `CLERK_WEBHOOK_SIGNING_SECRET`.
-
-1. clerk.com → Webhooks → **Add Endpoint**
-2. URL: `https://<your-public-host>/api/webhooks/clerk`
-3. Subscribe to `user.created`, `user.updated`
-4. Copy the **Signing Secret** into `CLERK_WEBHOOK_SIGNING_SECRET`
-
-For local dev, expose your dev server with a tunnel (ngrok, cloudflared, etc.) and use the tunnel's HTTPS URL as the endpoint. Without the webhook the lazy upsert still runs on the first authenticated server call — the webhook just makes the link faster and catches edge cases.
-
 ## Security guarantees
 
 | Guarantee | How |
 |-----------|-----|
 | **No price tampering.** Server is the only source of truth for line-item prices. | `POST /api/throttle/cart/{id}/items` accepts only `{ variantId, quantity }`; `name`, `unitPrice`, `imageUrl`, `description` are read from `productRepository.findVariant(variantId)`. |
-| **No enumeration of order routes.** `/api/throttle/orders*` is auth-gated and never takes a customer id from request input. | The customer id comes from the Clerk session; unauthenticated requests get 401 and an unconfigured auth provider gets 501. The `[id]` route compares `order.customerId` to the session **when both are present** — it is not yet deny-by-default, and the starter does not yet link a Throttle customer to the cart/session, so that comparison is usually skipped. Tightening it (plus customer linking and guest receipt tokens) is on the starter backlog. |
+| **No buyer-scoped server routes at all.** There is nothing to enumerate. | Orders, addresses, saved cards and subscriptions are read by the browser from Throttle, scoped by the buyer's own token. The server routes that hold the secret key work from a cart id or a webhook signature and never identify a buyer — so no route can be tricked into answering for someone else. |
 | **No SSRF via path traversal.** Dynamic route params can't redirect upstream fetches. | `requireUuid()` at every dynamic-route boundary rejects non-UUID segments with `400 invalid_id` before any id reaches the SDK. |
-| **Webhooks verified.** Both Throttle and Clerk webhooks are HMAC/svix-verified before any handler runs. | `src/lib/throttle/webhook.ts` (HMAC-SHA256 + timestamp tolerance) and `verifyWebhook` from `@clerk/nextjs/webhooks`. |
-| **CSP locked down.** Inline frames + external script origins explicitly allow-listed; no `'unsafe-eval'`. | `src/proxy.ts` composes `clerkMiddleware()` with a strict CSP allowing only `clerk.com`, `clerk.accounts.dev`, `checkout.usethrottle.dev`, plus per-connector fragments for the modules you enable. |
+| **Webhooks verified.** The Throttle webhook is HMAC-verified before any handler runs. | `src/lib/throttle/webhook.ts` (HMAC-SHA256 + timestamp tolerance). |
+| **CSP locked down.** Inline frames + external script origins explicitly allow-listed; no `'unsafe-eval'`. | `src/proxy.ts` serves a strict CSP allowing only `checkout.usethrottle.dev` to frame, plus per-connector fragments for the modules you enable. Buyer auth adds no origins: the SDK is bundled, not loaded from a vendor script. |
 
 ### Swapping the engine
 
@@ -440,15 +411,8 @@ interface CheckoutProvider {
 | `/search` | Search (also available via Cmd+K modal) |
 | `/wishlist` | Saved products |
 | `/brands` | All brands |
-| `/account` | Dashboard — recent order, default address, active subscriptions, quick nav |
-| `/account/orders` | Order history (+ subscriptions sidebar with pause/resume/cancel) |
-| `/account/orders/[id]` | Order detail with per-line-item reorder |
-| `/account/addresses` | Saved shipping addresses, synced to the Throttle customer |
-| `/account/payment-methods` | Saved cards (vaulted at checkout) — set default, remove |
-| `/account/settings` | Clerk's `<UserProfile />` — profile, password, 2FA, sessions |
-| `/auth/login` | Sign in (Clerk `<SignIn />`, demo form as fallback) |
-| `/auth/register` | Sign up (Clerk `<SignUp />`, demo form as fallback) |
-| `/auth/forgot-password` | Demo-only reset form (toasts, sends nothing — real resets go through Clerk's own flow) |
+| `/account` | The SDK's tabbed dashboard: profile, addresses, orders, invoices, saved cards, subscriptions, security. Signed out, it shows the sign-in card in place |
+| `/auth` | Sign in, sign up, password reset and email verification, via `AuthFlow`. `/auth/login`, `/auth/register` and `/auth/forgot-password` all land here |
 | `/blog`, `/blog/[slug]` | Blog index + post (markdown + frontmatter) |
 | `/pages`, `/pages/[slug]` | CMS pages index + page (markdown + frontmatter) |
 | `/about` | About the starter + Epic Design Labs |
@@ -484,7 +448,7 @@ npm run test:watch    # watch mode
 
 `.github/workflows/ci.yml` runs lint → unit tests → build on every push and PR,
 using the Node version in `.nvmrc`. **The build step runs with no secrets** —
-every Throttle/Clerk variable is optional (`src/lib/env.ts` defaults the rest),
+every Throttle variable is optional (`src/lib/env.ts` defaults the rest),
 so a fresh clone builds out of the box.
 
 ## Contributing / roadmap
