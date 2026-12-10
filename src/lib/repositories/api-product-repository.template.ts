@@ -172,6 +172,17 @@ interface ApiProduct {
   /** Long-form copy. See Day-0 question 4 before mapping this to `body`. */
   longDescription?: string
   priceFinal: string | number | null
+  /**
+   * Publication state, as your backend spells it. Map the names in
+   * `toStatus` below.
+   *
+   * Leave it off only if your backend genuinely has no concept of an
+   * unpublished product. An absent status is read as published, because a
+   * catalog API that never exposes drafts is a normal thing - but if yours
+   * does have drafts and simply is not sending the field, every one of them
+   * becomes a public product page.
+   */
+  status?: string
   currency?: string
   images?: { url: string; alt?: string }[]
   categoryIds?: string[]
@@ -187,6 +198,34 @@ interface ApiList<T> {
 // SECTION 2 of 3: map their shape onto ours. This is where the Day-0 answers
 // show up in code.
 // ---------------------------------------------------------------------------
+
+/**
+ * Map the backend's publication state onto the storefront's.
+ *
+ * Anything that is not recognisably "published" is treated as not public.
+ * The default runs that way round on purpose: a name this function has not
+ * been taught (`scheduled`, `pending_review`, `hidden`) should disappear from
+ * the storefront until someone decides what it means, not be published
+ * because the mapping did not recognise it.
+ */
+function toStatus(raw: string | undefined): Product["status"] {
+  // No field at all: the backend has no concept of drafts. See ApiProduct.
+  if (raw === undefined || raw === null) return "active"
+
+  switch (raw.toLowerCase()) {
+    case "active":
+    case "published":
+    case "visible":
+    case "live":
+      return "active"
+    case "archived":
+    case "deleted":
+    case "discontinued":
+      return "archived"
+    default:
+      return "draft"
+  }
+}
 
 function toVariant(api: ApiProduct): ProductVariant {
   const cents = toCents(api.priceFinal)
@@ -235,11 +274,20 @@ function toProduct(api: ApiProduct): Product {
     categoryIds: api.categoryIds ?? [],
     brandId: api.brandId ?? "",
     variants: [toVariant(api)],
-    // Fail CLOSED while the model has no unpriced state: an item we cannot
-    // price is "draft", not "active". The server cart route refuses a
-    // non-active product, so it cannot be bought at a price nobody quoted.
-    // Losing it from the catalog is the lesser bug; selling it for $0 is not.
-    status: priced ? "active" : "draft",
+    // Two independent reasons to be unpublished, and both have to hold for a
+    // product to be public.
+    //
+    // The backend's own state comes first. This used to be ignored entirely -
+    // status was derived from the price alone, so a draft product that had a
+    // price was mapped to "active" and rendered. Nothing downstream could
+    // catch it, because by then it looked published.
+    //
+    // Then fail CLOSED on price, while the model has no unpriced state: an
+    // item we cannot price is "draft", not "active". The server cart route
+    // refuses a non-active product, so it cannot be bought at a price nobody
+    // quoted. Losing it from the catalog is the lesser bug; selling it for
+    // $0 is not.
+    status: priced ? toStatus(api.status) : "draft",
     tags: [],
     rating: 0,
     reviewCount: 0,
@@ -282,8 +330,23 @@ export const apiProductRepository: ProductRepository = {
       page: String(page),
       limit: String(limit),
     })
+
+    // Ask the backend for published products only. Most PIMs return drafts
+    // and archived items from an unqualified list endpoint, because the same
+    // endpoint serves their admin UI. Rename this parameter to whatever your
+    // backend calls it - this is the single most important line to get right
+    // when wiring up a real catalog.
+    query.set("status", "active")
+
     if (filters?.category) query.set("category", filters.category)
+    if (filters?.brand) query.set("brand", filters.brand)
     if (filters?.search) query.set("q", filters.search)
+    if (filters?.inStock) query.set("in_stock", "true")
+    if (filters?.tags?.length) query.set("tags", filters.tags.join(","))
+    if (filters?.priceRange?.min != null)
+      query.set("price_min", String(filters.priceRange.min))
+    if (filters?.priceRange?.max != null)
+      query.set("price_max", String(filters.priceRange.max))
     if (sort) query.set("sort", String(sort))
 
     const data = await fetchCatalog<ApiList<ApiProduct>>(
@@ -291,8 +354,25 @@ export const apiProductRepository: ProductRepository = {
     )
     const totalPages = Math.max(1, Math.ceil(data.total / limit))
 
+    // Filter again on what came back. The query parameter above is a request,
+    // not a guarantee: an API that does not recognise `status` ignores it and
+    // returns 200 with drafts included, which is indistinguishable from one
+    // that honoured it. `toProduct` also mints `draft` itself for items it
+    // cannot price, so some rows are only unpublished after mapping and no
+    // backend filter could have caught them.
+    //
+    // This can leave a page holding fewer than `limit` items while `total`
+    // still counts the hidden ones, so a listing may show a short page. That
+    // is the cost, it is visible, and it is the right way round: a short page
+    // is a cosmetic bug, a published draft is someone's unreleased product.
+    // Once the `status` parameter is confirmed working against your backend,
+    // the counts line up on their own.
+    const items = data.items
+      .map(toProduct)
+      .filter((product) => product.status === "active")
+
     return {
-      items: data.items.map(toProduct),
+      items,
       pagination: {
         total: data.total,
         page,
@@ -426,7 +506,14 @@ export const apiProductRepository: ProductRepository = {
     for (let page = 1; page <= MAX_PAGES; page++) {
       const result = await this.list(undefined, undefined, { page, limit })
       for (const product of result.items) slugs.push(product.slug)
-      if (!result.pagination.hasNext || result.items.length === 0) break
+
+      // Stop on `hasNext` alone. An empty `items` used to end the walk, which
+      // was safe while every row came back - but `list()` now drops anything
+      // not active, so a page that happens to hold 200 drafts filters down to
+      // nothing while more published products wait on page 12. Breaking there
+      // would truncate the sitemap and say nothing. MAX_PAGES below is the
+      // real guard against a backend whose `hasNext` never goes false.
+      if (!result.pagination.hasNext) break
       if (page === MAX_PAGES) {
         // Loud, because a truncated sitemap is otherwise invisible.
         console.warn(

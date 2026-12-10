@@ -43,7 +43,28 @@ describe("unpriced items fail closed", () => {
     // The model has no `unpriced` state yet (backlog A4), and `price` must hold
     // a number. Marking the product non-active is what stops the server cart
     // route accepting it, so this mapping is the guard, not a nicety.
-    expect(source).toContain('status: priced ? "active" : "draft"')
+    //
+    // The price check gates the whole expression: whatever the backend says
+    // about an unpriceable item, it does not become active. What it does say
+    // is honoured through toStatus for everything else. The behaviour behind
+    // both halves is exercised against a stub backend in
+    // tests/unit/adapter-visibility.test.ts.
+    expect(source).toContain('status: priced ? toStatus(api.status) : "draft"')
+  })
+
+  it("maps the backend's own status instead of inventing one", () => {
+    // Deriving status from the price alone published every priced draft the
+    // backend handed over, and nothing downstream could tell.
+    expect(source).toContain("function toStatus(")
+    expect(source).toMatch(/status\?: string/)
+  })
+
+  it("asks the backend for published products only", () => {
+    expect(source).toContain('query.set("status", "active")')
+  })
+
+  it("filters what comes back, since the query parameter may be ignored", () => {
+    expect(source).toContain('.filter((product) => product.status === "active")')
   })
 
   it("rejects input that is not slug-shaped before it reaches a URL", () => {
