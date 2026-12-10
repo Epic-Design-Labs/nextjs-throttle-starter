@@ -30,11 +30,31 @@ interface Bucket {
 
 const buckets = new Map<string, Bucket>()
 
-/** Stop the map growing without bound on a long-lived server. */
+/**
+ * Hard ceiling on tracked keys. Without one, a caller who varies its apparent
+ * identity gets the limiter to allocate a bucket per request, which is a
+ * memory leak driven by a header.
+ */
+const MAX_BUCKETS = 10_000
+
 function evictExpired(now: number) {
-  if (buckets.size < 1000) return
   for (const [key, bucket] of buckets) {
     if (bucket.resetAt <= now) buckets.delete(key)
+  }
+}
+
+function makeRoom(now: number) {
+  if (buckets.size < MAX_BUCKETS) return
+  evictExpired(now)
+  if (buckets.size < MAX_BUCKETS) return
+  // Still full: every bucket is live. Drop the ones closest to resetting,
+  // which are the least useful to keep. Map preserves insertion order and
+  // windows are fixed, so the oldest entries are at the front.
+  const toDrop = Math.ceil(MAX_BUCKETS / 10)
+  let dropped = 0
+  for (const key of buckets.keys()) {
+    buckets.delete(key)
+    if (++dropped >= toDrop) break
   }
 }
 
@@ -43,7 +63,7 @@ export function checkRateLimit(
   { limit, windowMs }: { limit: number; windowMs: number }
 ): RateLimitResult {
   const now = Date.now()
-  evictExpired(now)
+  makeRoom(now)
 
   const existing = buckets.get(key)
   if (!existing || existing.resetAt <= now) {
@@ -58,15 +78,36 @@ export function checkRateLimit(
 }
 
 /**
- * Best-effort client identity for rate limiting.
+ * Client identity for rate limiting, taken from the RIGHT of
+ * `x-forwarded-for` rather than the left.
  *
- * Trusts `x-forwarded-for` only because a route handler behind a proxy has
- * nothing better. It is spoofable by anyone talking to the origin directly,
- * so treat it as friction, not authentication.
+ * This matters. `x-forwarded-for` is "client, proxy1, proxy2 ...", and each
+ * hop appends what it saw. A caller can send any value it likes, and those
+ * forged entries land on the LEFT - so the left-most value, the one every
+ * naive implementation reads, is exactly the attacker-controlled one, and
+ * rate limiting on it can be bypassed per request by varying a header.
+ * The right-most entry was appended by your own edge and is the peer address
+ * it actually observed.
+ *
+ * `TRUSTED_PROXY_HOPS` skips further left when you run more than one proxy of
+ * your own in front of the app. Default 0 - the right-most entry. On Vercel,
+ * and behind a single nginx, that is already the real client.
+ *
+ * Still not authentication: behind a proxy that does not rewrite the header,
+ * or hit directly, there is nothing here to trust. Treat it as friction.
  */
 export function clientKeyFromHeaders(headers: Headers, prefix: string): string {
-  const forwarded = headers.get("x-forwarded-for")
-  const ip = forwarded?.split(",")[0]?.trim() || headers.get("x-real-ip") || "unknown"
+  const hops =
+    headers
+      .get("x-forwarded-for")
+      ?.split(",")
+      .map((hop) => hop.trim())
+      .filter(Boolean) ?? []
+
+  const skip = Number(process.env.TRUSTED_PROXY_HOPS ?? "0")
+  const index = hops.length - 1 - (Number.isFinite(skip) && skip > 0 ? skip : 0)
+  const ip = hops[index] ?? hops[hops.length - 1] ?? headers.get("x-real-ip") ?? "unknown"
+
   return `${prefix}:${ip}`
 }
 

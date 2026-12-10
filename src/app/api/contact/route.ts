@@ -9,6 +9,8 @@ export const runtime = "nodejs"
 
 const LIMIT = 5
 const WINDOW_MS = 10 * 60 * 1000 // 10 minutes
+/** Comfortably above a 5000-character message plus the other fields. */
+const MAX_BODY_BYTES = 32 * 1024
 
 export async function POST(request: Request) {
   // The inbox is configuration, not something the submitter can influence.
@@ -49,9 +51,22 @@ export async function POST(request: Request) {
     )
   }
 
+  // Cap the body before parsing it. The schema bounds each field, but that
+  // check happens after JSON.parse has already materialised whatever was
+  // sent, so the limit has to be applied first.
+  const declaredLength = Number(request.headers.get("content-length") ?? "0")
+  if (declaredLength > MAX_BODY_BYTES) {
+    return NextResponse.json({ error: "Message is too large." }, { status: 413 })
+  }
+
   let payload: unknown
   try {
-    payload = await request.json()
+    const raw = await request.text()
+    // content-length is a claim; check what actually arrived too.
+    if (raw.length > MAX_BODY_BYTES) {
+      return NextResponse.json({ error: "Message is too large." }, { status: 413 })
+    }
+    payload = JSON.parse(raw)
   } catch {
     return NextResponse.json({ error: "Invalid request." }, { status: 400 })
   }
