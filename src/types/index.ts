@@ -384,7 +384,16 @@ export interface ProductRepository {
     sort?: SortOption,
     pagination?: PaginationParams
   ): Promise<PaginatedResult<Product>>
+  /**
+   * A product by slug, or null.
+   *
+   * MUST return only publicly visible products - `status === "active"`. A
+   * draft or archived product has to read as "no such product" here, because
+   * this is what the storefront's product page resolves through and pages
+   * render on demand: anything this returns is a public URL.
+   */
   getBySlug(slug: string): Promise<Product | null>
+  /** By id. Used for internal lookups, so this one may return any status. */
   getById(id: string): Promise<Product | null>
   getFeatured(limit?: number): Promise<Product[]>
   getByCategory(

@@ -312,7 +312,13 @@ export const apiProductRepository: ProductRepository = {
       const data = await fetchCatalog<ApiProduct>(
         `/products/${encodeURIComponent(slug)}`
       )
-      return toProduct(data)
+      const product = toProduct(data)
+      // Only publicly visible products, per the interface contract. A direct
+      // slug fetch is exactly where a PIM will happily hand back a draft or
+      // archived item, and the storefront renders product pages on demand -
+      // so anything returned here is a public URL. Note that toProduct marks
+      // unpriced items "draft" itself, so this catches those too.
+      return product.status === "active" ? product : null
     } catch (error) {
       // A missing product is an answer, not a failure. Anything else is an
       // outage and must keep throwing, or an empty page gets cached as truth.

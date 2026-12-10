@@ -70,11 +70,28 @@ export const resolveSlugKind = cache(async (slug: string): Promise<SlugKind> => 
 
 /**
  * The product for a slug, resolved once per request, for the same reason.
- * Returns null for a slug that is not a product.
+ * Returns null for a slug that is not a product, and for one that is not
+ * publicly visible.
+ *
+ * ## The status check is not redundant
+ *
+ * While the route prerendered every product, `generateStaticParams` filtered
+ * on `status === "active"` and `dynamicParams = false` meant that list WAS
+ * the gate: a draft or archived product had no page because it had no param.
+ * Rendering on demand removed that gate, so the check has to live here.
+ *
+ * The demo repository happens to filter in `getBySlug`, which hides the
+ * problem locally. The adapter template does not - it fetches
+ * `/products/{slug}` and maps whatever comes back, and it marks unpriced
+ * items `"draft"` itself. So on a real backend this is the difference between
+ * an unreleased product being invisible and it being one URL guess away.
+ * Checking here means it holds whatever a project's repository does.
  */
 export const resolveProduct = cache(async (slug: string) => {
   const kind = await resolveSlugKind(slug)
-  return kind === "product" ? productRepository.getBySlug(slug) : null
+  if (kind !== "product") return null
+  const product = await productRepository.getBySlug(slug)
+  return product?.status === "active" ? product : null
 })
 
 function emptyMeta(page: number): PaginationMeta {
