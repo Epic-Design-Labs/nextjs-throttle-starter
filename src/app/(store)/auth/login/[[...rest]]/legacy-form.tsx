@@ -55,11 +55,16 @@ export function LegacyLoginForm() {
           {loading ? "Signing in..." : "Sign In"}
         </Button>
       </form>
-      <div className="mt-4 rounded-md bg-neutral-50 p-3">
-        <p className="text-xs text-muted-foreground">
-          <strong>Demo accounts (offline mock):</strong><br />
-          admin@example.com / password123<br />
-          demo@example.com / password123
+      {/* This form is the fallback when no auth provider is configured, which
+          is the default state of a fresh deploy - so it ships to production
+          unless something removes it. It used to print two working email and
+          password pairs here. Say what this is instead; the demo credentials
+          are in the README for local work. */}
+      <div className="mt-4 rounded-md border border-amber-200 bg-amber-50 p-3">
+        <p className="text-xs text-amber-900">
+          <strong>No auth provider is configured.</strong> Sign-in is running
+          against an offline mock, and accounts created here are not real.
+          Configure Clerk (or another provider) before launch.
         </p>
       </div>
     </>

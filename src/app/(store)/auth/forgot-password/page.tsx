@@ -10,9 +10,14 @@ import { toast } from "sonner"
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("")
 
+  // No provider is configured on this path, so there is nothing to send a
+  // reset through. Saying "Reset link sent" left a buyer waiting on an email
+  // that was never attempted; say what actually happened instead.
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    toast.success("Reset link sent (demo)")
+    toast.error(
+      "Password reset is unavailable: no auth provider is configured for this site."
+    )
   }
 
   return (

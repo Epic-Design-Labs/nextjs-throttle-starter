@@ -12,6 +12,7 @@ import { ProductGrid } from "@/components/products/product-grid"
 import { Pagination } from "@/components/products/pagination"
 import { listingHref } from "./listing-href"
 import type { Category, Product, PaginationMeta } from "@/types"
+import { serializeJsonLd } from "@/lib/json-ld"
 
 interface CategoryViewProps {
   category: Category
@@ -51,7 +52,7 @@ export function CategoryView({
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(breadcrumbJsonLd(trail)),
+          __html: serializeJsonLd(breadcrumbJsonLd(trail)),
         }}
       />
       {/* Breadcrumb — full ancestor trail */}

@@ -14,6 +14,7 @@ import { breadcrumbJsonLd } from "@/lib/structured-data"
 import { pageRepository } from "@/lib/repositories"
 import { formatDate } from "@/lib/utils"
 import { siteConfig } from "@/lib/config"
+import { serializeJsonLd } from "@/lib/json-ld"
 
 interface PageProps {
   params: Promise<{ slug: string }>
@@ -54,7 +55,7 @@ export default async function CmsPageDetail({ params }: PageProps) {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(
+          __html: serializeJsonLd(
             breadcrumbJsonLd([
               { name: "Pages", href: "/pages" },
               { name: page.title, href: `/pages/${page.slug}` },

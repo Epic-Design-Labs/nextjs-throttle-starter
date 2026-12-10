@@ -17,6 +17,7 @@ import { blogRepository } from "@/lib/repositories"
 import { formatDate } from "@/lib/utils"
 import { PLACEHOLDER_IMAGE } from "@/lib/constants"
 import { siteConfig } from "@/lib/config"
+import { serializeJsonLd } from "@/lib/json-ld"
 
 interface PostProps {
   params: Promise<{ slug: string }>
@@ -79,7 +80,7 @@ export default async function BlogPostPage({ params }: PostProps) {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify([
+          __html: serializeJsonLd([
             articleJsonLd,
             breadcrumbJsonLd([
               { name: "Blog", href: "/blog" },

@@ -35,6 +35,7 @@ import {
 import { LOW_STOCK_THRESHOLD } from "@/lib/constants"
 import { breadcrumbJsonLd } from "@/lib/structured-data"
 import type { Product, Brand, Category } from "@/types"
+import { serializeJsonLd } from "@/lib/json-ld"
 
 interface ProductDetailViewProps {
   product: Product
@@ -176,7 +177,7 @@ export function ProductDetailView({
     <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify([jsonLd, breadcrumbLd]) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd([jsonLd, breadcrumbLd]) }}
       />
       {/* Breadcrumb — shows category ancestry; product name is in the H1 below */}
       <Breadcrumb>

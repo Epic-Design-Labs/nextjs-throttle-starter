@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import Image from "next/image"
 import { Search, X, ArrowRight } from "lucide-react"
 import { StarRating } from "@/components/products/star-rating"
@@ -49,6 +50,7 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
   const [correctedQuery, setCorrectedQuery] = useState<string | null>(null)
   const [searching, setSearching] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
+  const router = useRouter()
   const modalRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -155,6 +157,18 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                // Enter goes to the full results page. Without this the
+                // keyboard path dead-ended at the dropdown: typing a query and
+                // pressing Enter did nothing at all, which is the one thing
+                // everybody tries.
+                if (e.key !== "Enter") return
+                const trimmed = query.trim()
+                if (!trimmed) return
+                e.preventDefault()
+                handleClose()
+                router.push(`/search?q=${encodeURIComponent(trimmed)}`)
+              }}
               placeholder="Search products..."
               aria-label="Search products"
               className="flex-1 border-0 bg-transparent px-4 py-4 text-lg outline-none placeholder:text-muted-foreground/60"
