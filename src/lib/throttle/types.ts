@@ -80,13 +80,21 @@ export interface ThrottleLineItem {
   metadata: Record<string, unknown>
 }
 
+/**
+ * Order lifecycle, as of checkout-sdk 2.4. Throttle moved to
+ * ecommerce-standard names: `pending`, `processing` and `closed` are retired.
+ * The API still ACCEPTS the retired names as input for a deprecation window
+ * but never returns them, so treat this list as what you will actually read.
+ */
 export type ThrottleOrderStatus =
   | "draft"
-  | "pending"
-  | "processing"
+  | "awaiting_payment"
+  | "awaiting_fulfillment"
+  | "awaiting_shipment"
+  | "partially_shipped"
+  | "shipped"
   | "completed"
   | "cancelled"
-  | "closed"
 
 export type ThrottlePaymentStatus =
   | "pending"
@@ -111,6 +119,13 @@ export interface ThrottleOrder {
   customerId: string | null
   orderNumber: string
   status: ThrottleOrderStatus
+  /**
+   * `status`, unless the order is on hold, refunded, partially refunded or
+   * disputed - in which case it reports that instead. This is the field to
+   * show a buyer; `status` alone would call a refunded order "completed".
+   * Added in checkout-sdk 2.4; optional here because older orders predate it.
+   */
+  effectiveStatus?: string
   paymentStatus: ThrottlePaymentStatus
   fulfillmentStatus: ThrottleFulfillmentStatus
   currency: string
