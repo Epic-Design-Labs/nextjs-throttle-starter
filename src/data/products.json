@@ -1111,6 +1111,139 @@
       "rating": 4.4,
       "reviewCount": 203,
       "brandId": "brand-1"
+    },
+    {
+      "id": "prod-15",
+      "name": "Unreleased Studio Monitor",
+      "slug": "unreleased-studio-monitor",
+      "description": "FIXTURE: a product that is not published yet. It must never appear in a listing, a sitemap or a product page. Its slug is a tempting guess, which is the point.",
+      "images": [
+        {
+          "url": "/images/products/placeholder.png",
+          "alt": "Unreleased studio monitor",
+          "width": 800,
+          "height": 800
+        }
+      ],
+      "status": "draft",
+      "categoryIds": [
+        "cat-1",
+        "cat-1-2"
+      ],
+      "tags": [
+        "fixture",
+        "unpublished"
+      ],
+      "brandId": "brand-1",
+      "variants": [
+        {
+          "id": "var-15-1",
+          "productId": "prod-15",
+          "sku": "USM-001",
+          "name": "Default",
+          "price": 24999,
+          "compareAtPrice": null,
+          "currency": "USD",
+          "inventory": {
+            "quantity": 0,
+            "trackInventory": true,
+            "allowBackorder": false
+          },
+          "options": []
+        }
+      ],
+      "rating": null,
+      "reviewCount": 0,
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+    },
+    {
+      "id": "prod-16",
+      "name": "Discontinued Desk Mat",
+      "slug": "discontinued-desk-mat",
+      "description": "FIXTURE: a product that was withdrawn. Same rules as the draft one - gone from every public surface, including any URL that used to work.",
+      "images": [
+        {
+          "url": "/images/products/placeholder.png",
+          "alt": "Discontinued desk mat",
+          "width": 800,
+          "height": 800
+        }
+      ],
+      "status": "archived",
+      "categoryIds": [
+        "cat-3"
+      ],
+      "tags": [
+        "fixture",
+        "unpublished"
+      ],
+      "brandId": "brand-2",
+      "variants": [
+        {
+          "id": "var-16-1",
+          "productId": "prod-16",
+          "sku": "DDM-001",
+          "name": "Default",
+          "price": 3499,
+          "compareAtPrice": null,
+          "currency": "USD",
+          "inventory": {
+            "quantity": 0,
+            "trackInventory": true,
+            "allowBackorder": false
+          },
+          "options": []
+        }
+      ],
+      "rating": null,
+      "reviewCount": 0,
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+    },
+    {
+      "id": "prod-17",
+      "name": "Made-to-Order Shelving",
+      "slug": "made-to-order-shelving",
+      "description": "Built to your measurements in solid ash. Lead time and pricing depend on the span and finish, so get in touch for a quote.",
+      "images": [
+        {
+          "url": "/images/products/placeholder.png",
+          "alt": "Made to order shelving",
+          "width": 800,
+          "height": 800
+        }
+      ],
+      "status": "active",
+      "categoryIds": [
+        "cat-3"
+      ],
+      "tags": [
+        "fixture",
+        "quote-only"
+      ],
+      "brandId": "brand-6",
+      "variants": [
+        {
+          "id": "var-17-1",
+          "productId": "prod-17",
+          "sku": "MTO-001",
+          "name": "Default",
+          "price": null,
+          "compareAtPrice": null,
+          "currency": "USD",
+          "inventory": {
+            "quantity": 0,
+            "trackInventory": true,
+            "allowBackorder": false
+          },
+          "options": []
+        }
+      ],
+      "rating": null,
+      "reviewCount": 0,
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z"
     }
   ],
   "brands": [

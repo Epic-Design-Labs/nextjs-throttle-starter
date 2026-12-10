@@ -32,6 +32,13 @@ This version has breaking changes — APIs, conventions, and file structure may 
   Asking `list()` for a huge `limit` works against the demo JSON and silently
   truncates against a real API, which caps the page size and returns page 1
   with a 200.
+- **The demo catalog carries deliberately awkward rows, on purpose.** One
+  product is `draft`, one is `archived`, and one is active with no price. They
+  are load-bearing fixtures: before them every product was active and priced,
+  so a whole class of visibility bug could not fail a test here - which is how
+  unpublished products briefly became reachable when the product page moved to
+  on-demand rendering. `tests/unit/catalog-fixtures.test.ts` asserts they still
+  exist. Don't "tidy them up".
 - **Taxonomy is prerendered; products render on demand.** `[slug]` ships
   `dynamicParams = true`, so do NOT add a `loading.tsx` to
   `src/app/(store)/[slug]/` - it commits a 200 before the resolver can call
