@@ -166,3 +166,74 @@ describe("rate limit cannot be bypassed by varying the forged prefix", () => {
     expect(blocked.status).toBe(429)
   })
 })
+
+describe("body ceiling is enforced on the stream, not after the read", () => {
+  it("stops a chunked body with no content-length", async () => {
+    const { readBodyWithLimit, BODY_TOO_LARGE } = await import("@/lib/http/read-body")
+
+    let produced = 0
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        // Would run to 10 MB if nothing stopped it.
+        if (produced >= 10 * 1024 * 1024) return controller.close()
+        const chunk = new Uint8Array(64 * 1024)
+        produced += chunk.byteLength
+        controller.enqueue(chunk)
+      },
+    })
+
+    const request = new Request("http://localhost/api/contact", {
+      method: "POST",
+      body,
+      // @ts-expect-error duplex is required for a stream body in undici
+      duplex: "half",
+    })
+
+    expect(await readBodyWithLimit(request, 32 * 1024)).toBe(BODY_TOO_LARGE)
+    // It gave up near the ceiling instead of draining the whole stream.
+    expect(produced).toBeLessThan(1024 * 1024)
+  })
+
+  it("measures bytes, not UTF-16 code units", async () => {
+    const { readBodyWithLimit, BODY_TOO_LARGE } = await import("@/lib/http/read-body")
+    // 20 four-byte characters: 20 code units as a string, 80 bytes on the wire.
+    const text = "\u{1F600}".repeat(20)
+    const request = new Request("http://localhost/api/contact", {
+      method: "POST",
+      body: text,
+    })
+    expect(await readBodyWithLimit(request, 50)).toBe(BODY_TOO_LARGE)
+  })
+
+  it("returns the body unchanged when it fits", async () => {
+    const { readBodyWithLimit } = await import("@/lib/http/read-body")
+    const request = new Request("http://localhost/api/contact", {
+      method: "POST",
+      body: JSON.stringify(VALID),
+    })
+    expect(await readBodyWithLimit(request, 32 * 1024)).toBe(JSON.stringify(VALID))
+  })
+})
+
+describe("a saturated limiter fails closed", () => {
+  it("refuses new keys rather than evicting a live bucket", async () => {
+    const { checkRateLimit, MAX_BUCKETS, trackedKeyCountForTests } = await import(
+      "@/lib/http/rate-limit"
+    )
+    const opts = { limit: 5, windowMs: 60_000 }
+
+    // A real client, already limited.
+    const victim = "contact:198.51.100.200"
+    for (let i = 0; i < 5; i++) checkRateLimit(victim, opts)
+    expect(checkRateLimit(victim, opts).ok).toBe(false)
+
+    // Flood with distinct keys to saturate the map.
+    for (let i = 0; i < MAX_BUCKETS + 50; i++) {
+      checkRateLimit(`contact:flood-${i}`, opts)
+    }
+
+    expect(trackedKeyCountForTests()).toBeLessThanOrEqual(MAX_BUCKETS)
+    // The victim's bucket survived, so their count was not reset by the flood.
+    expect(checkRateLimit(victim, opts).ok).toBe(false)
+  })
+})

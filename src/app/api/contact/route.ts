@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { contactFormSchema } from "@/lib/validators"
+import { readBodyWithLimit, BODY_TOO_LARGE } from "@/lib/http/read-body"
 import { getMailer } from "@/lib/mail"
 import { MailSendError } from "@/lib/mail/types"
 import { checkRateLimit, clientKeyFromHeaders } from "@/lib/http/rate-limit"
@@ -51,21 +52,15 @@ export async function POST(request: Request) {
     )
   }
 
-  // Cap the body before parsing it. The schema bounds each field, but that
-  // check happens after JSON.parse has already materialised whatever was
-  // sent, so the limit has to be applied first.
-  const declaredLength = Number(request.headers.get("content-length") ?? "0")
-  if (declaredLength > MAX_BODY_BYTES) {
+  // Streamed with a byte ceiling, not read-then-measure: request.text()
+  // would have already buffered the whole body before any check could run.
+  const raw = await readBodyWithLimit(request, MAX_BODY_BYTES)
+  if (raw === BODY_TOO_LARGE) {
     return NextResponse.json({ error: "Message is too large." }, { status: 413 })
   }
 
   let payload: unknown
   try {
-    const raw = await request.text()
-    // content-length is a claim; check what actually arrived too.
-    if (raw.length > MAX_BODY_BYTES) {
-      return NextResponse.json({ error: "Message is too large." }, { status: 413 })
-    }
     payload = JSON.parse(raw)
   } catch {
     return NextResponse.json({ error: "Invalid request." }, { status: 400 })

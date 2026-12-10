@@ -43,19 +43,19 @@ function evictExpired(now: number) {
   }
 }
 
-function makeRoom(now: number) {
-  if (buckets.size < MAX_BUCKETS) return
+/**
+ * Make room for a new key, or report that there is none.
+ *
+ * Expired buckets are dropped. Live ones are NOT: evicting a live bucket
+ * resets somebody's count, so an attacker able to mint enough distinct keys
+ * could flush a limited client's bucket and start over. That is the bypass
+ * this function exists to avoid, and it is why a full map fails closed
+ * instead of making space.
+ */
+function hasRoomForNewKey(now: number): boolean {
+  if (buckets.size < MAX_BUCKETS) return true
   evictExpired(now)
-  if (buckets.size < MAX_BUCKETS) return
-  // Still full: every bucket is live. Drop the ones closest to resetting,
-  // which are the least useful to keep. Map preserves insertion order and
-  // windows are fixed, so the oldest entries are at the front.
-  const toDrop = Math.ceil(MAX_BUCKETS / 10)
-  let dropped = 0
-  for (const key of buckets.keys()) {
-    buckets.delete(key)
-    if (++dropped >= toDrop) break
-  }
+  return buckets.size < MAX_BUCKETS
 }
 
 export function checkRateLimit(
@@ -63,10 +63,18 @@ export function checkRateLimit(
   { limit, windowMs }: { limit: number; windowMs: number }
 ): RateLimitResult {
   const now = Date.now()
-  makeRoom(now)
 
   const existing = buckets.get(key)
   if (!existing || existing.resetAt <= now) {
+    if (!buckets.has(key) && !hasRoomForNewKey(now)) {
+      // Saturated. Refuse the new key rather than evict a live one. New
+      // clients are turned away while this lasts, which is the right way for
+      // a limiter to fail - and a sign you have outgrown an in-process one.
+      console.warn(
+        `[rate-limit] At capacity (${MAX_BUCKETS} keys); refusing new clients.`
+      )
+      return { ok: false, remaining: 0, resetAt: now + windowMs }
+    }
     const resetAt = now + windowMs
     buckets.set(key, { count: 1, resetAt })
     return { ok: true, remaining: limit - 1, resetAt }
@@ -115,3 +123,10 @@ export function clientKeyFromHeaders(headers: Headers, prefix: string): string {
 export function resetRateLimitsForTests(): void {
   buckets.clear()
 }
+
+/** Test seam: how many keys are currently tracked. */
+export function trackedKeyCountForTests(): number {
+  return buckets.size
+}
+
+export { MAX_BUCKETS }
