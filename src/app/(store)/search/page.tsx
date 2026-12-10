@@ -8,6 +8,9 @@ import { Pagination } from "@/components/products/pagination"
 export const metadata: Metadata = {
   title: "Search",
   description: "Search our product catalog.",
+  // Search results are thin, duplicate content and must not be indexed;
+  // `follow` keeps the product links on them crawlable.
+  robots: { index: false, follow: true },
 }
 
 interface SearchPageProps {

@@ -15,8 +15,8 @@ export function DiscountInput() {
   const removeDiscountCode = useCartStore((s) => s.removeDiscountCode)
   const items = useCartStore((s) => s.items)
 
-  async function handleApply(e: React.FormEvent) {
-    e.preventDefault()
+  async function handleApply(e?: React.FormEvent) {
+    e?.preventDefault()
     if (items.length === 0) {
       toast.error("Add an item before applying a discount.")
       return
@@ -67,19 +67,36 @@ export function DiscountInput() {
     )
   }
 
+  // NOT a <form>. This renders inside the checkout page's own form, and a
+  // browser drops a nested form tag entirely - so "Apply" submitted the
+  // CHECKOUT form and reloaded the page, losing what the buyer had typed.
+  // Enter is handled here instead, which keeps the same keyboard behaviour
+  // without the nesting.
   return (
-    <form onSubmit={handleApply} className="flex items-center gap-2">
+    <div className="flex items-center gap-2">
       <Input
         value={code}
         onChange={(e) => setCode(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault()
+            if (!busy && code.trim()) void handleApply()
+          }
+        }}
         placeholder="Discount code"
         autoComplete="off"
         spellCheck={false}
         className="h-9 font-mono text-sm uppercase"
       />
-      <Button type="submit" size="sm" variant="outline" disabled={busy || !code.trim()}>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        onClick={() => void handleApply()}
+        disabled={busy || !code.trim()}
+      >
         {busy ? "…" : "Apply"}
       </Button>
-    </form>
+    </div>
   )
 }

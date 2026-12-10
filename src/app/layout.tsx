@@ -7,6 +7,7 @@ import { Toaster } from "sonner"
 import { siteConfig } from "@/lib/config"
 import { isClerkConfigured } from "@/lib/auth"
 import "./globals.css"
+import { serializeJsonLd } from "@/lib/json-ld"
 
 const inter = Inter({
   variable: "--font-inter",
@@ -60,7 +61,7 @@ export default async function RootLayout({
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify([organizationJsonLd, websiteJsonLd]),
+            __html: serializeJsonLd([organizationJsonLd, websiteJsonLd]),
           }}
         />
         <NextIntlClientProvider messages={messages}>
