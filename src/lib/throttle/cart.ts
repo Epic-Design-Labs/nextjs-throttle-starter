@@ -223,7 +223,8 @@ function appliedDiscountFromCart(cart: SdkCart): AppliedDiscount | null {
     amount: d.amount,
     currency: d.currency,
     type: d.type,
-    freeShipping: d.freeShipping,
+    // cart 3.23 widened this to `boolean | undefined`; absent means no.
+    freeShipping: d.freeShipping ?? false,
   }
 }
 
