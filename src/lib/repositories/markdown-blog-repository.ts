@@ -58,6 +58,18 @@ export const markdownBlogRepository = {
     return paginate(await allPosts(), params)
   },
 
+  /**
+   * Every post slug, for generateStaticParams.
+   *
+   * Separate from `list()` for the same reason the product repository has
+   * one: asking `list()` for a huge limit is not enumeration. It happens to
+   * work here, where posts are files on disk, and stops working the moment
+   * the blog moves to a CMS that caps its page size.
+   */
+  async listAllSlugs(): Promise<string[]> {
+    return (await allPosts()).map((p) => p.slug)
+  },
+
   async getBySlug(slug: string): Promise<BlogPost | null> {
     return (await allPosts()).find((p) => p.slug === slug) ?? null
   },

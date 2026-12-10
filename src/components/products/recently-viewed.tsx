@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import Link from "next/link"
+import { ProductLink } from "./product-link"
 import Image from "next/image"
 import { useRecentlyViewedStore } from "@/store/recently-viewed"
 import { PLACEHOLDER_IMAGE } from "@/lib/constants"
@@ -26,7 +26,7 @@ export function RecentlyViewed({ excludeProductId }: RecentlyViewedProps) {
       <h2 className="text-xl font-bold tracking-tight">Recently Viewed</h2>
       <div className="mt-6 flex gap-4 overflow-x-auto pb-2">
         {items.map((item) => (
-          <Link
+          <ProductLink
             key={item.productId}
             href={`/${item.slug}`}
             className="group shrink-0"
@@ -46,7 +46,7 @@ export function RecentlyViewed({ excludeProductId }: RecentlyViewedProps) {
             <p className="text-xs text-muted-foreground">
               {formatVariantPrice({ price: item.price, unpriced: item.unpriced })}
             </p>
-          </Link>
+          </ProductLink>
         ))}
       </div>
     </section>

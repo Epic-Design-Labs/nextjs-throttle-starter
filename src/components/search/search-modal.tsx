@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react"
 import Link from "next/link"
+import { ProductLink } from "@/components/products/product-link"
 import { useRouter } from "next/navigation"
 import Image from "next/image"
 import { Search, X, ArrowRight } from "lucide-react"
@@ -198,7 +199,7 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
                   </p>
                 )}
                 {results.map((product) => (
-                  <Link
+                  <ProductLink
                     key={product.id}
                     href={`/${product.slug}`}
                     onClick={handleClose}
@@ -226,7 +227,7 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
                     <span className="shrink-0 text-sm font-medium">
                       {product.variant && formatVariantPrice(product.variant)}
                     </span>
-                  </Link>
+                  </ProductLink>
                 ))}
                 <Link
                   href={`/search?q=${encodeURIComponent(query)}`}

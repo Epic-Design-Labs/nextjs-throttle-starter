@@ -5,7 +5,6 @@ import { CategoryView } from "../../category-view"
 import { BrandView } from "../../brand-view"
 import { listingHref } from "../../listing-href"
 import {
-  listingPageParams,
   loadBrandListing,
   loadCategoryListing,
   resolveSlugKind,
@@ -30,10 +29,26 @@ interface PageNProps {
   params: Promise<{ slug: string; n: string }>
 }
 
-export const dynamicParams = false
+/**
+ * Listing pages 2..N render on demand.
+ *
+ * Prerendering them meant walking every category and brand at build time to
+ * learn how many pages each had - build work proportional to the catalog, for
+ * pages most visitors never reach. Page 1 of each taxonomy is prerendered by
+ * the parent route and is what people actually land on.
+ *
+ * Flipping this to `true` brings the soft-404 trap with it, so generateMetadata
+ * below calls notFound() for an unparseable page number and for a listing that
+ * does not exist, before the response commits. See
+ * docs/live-pim-dynamicparams.md.
+ */
+export const dynamicParams = true
+
+export const revalidate = 3600
 
 export async function generateStaticParams() {
-  return listingPageParams()
+  // Deliberately empty. See the note above.
+  return []
 }
 
 /** Parse `n` strictly: "2" is a page, "02", "2.5", "-2" and "abc" are not. */
@@ -48,7 +63,9 @@ export async function generateMetadata({
 }: PageNProps): Promise<Metadata> {
   const { slug, n } = await params
   const page = parsePageNumber(n)
-  if (page === null) return { title: "Not Found" }
+  // notFound(), not a "Not Found" title: this runs before the response
+  // commits, so it is a real 404 rather than a 200 with an empty shell.
+  if (page === null) notFound()
 
   const kind = await resolveSlugKind(slug)
   const listing =
@@ -58,7 +75,7 @@ export async function generateMetadata({
         ? await loadBrandListing(slug, page)
         : null
 
-  if (!listing) return { title: "Not Found" }
+  if (!listing) notFound()
 
   const name =
     "category" in listing ? listing.category.name : listing.brand.name

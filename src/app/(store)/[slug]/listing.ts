@@ -1,5 +1,7 @@
 import "server-only"
 
+import { cache } from "react"
+
 import {
   brandRepository,
   categoryRepository,
@@ -7,7 +9,7 @@ import {
 } from "@/lib/repositories"
 import { LISTING_PAGE_SIZE } from "@/lib/constants"
 export { listingHref } from "./listing-href"
-import type { Brand, Category, PaginatedResult, PaginationMeta, Product } from "@/types"
+import type { Brand, Category, PaginationMeta, Product } from "@/types"
 
 /**
  * Shared loaders for the two routes that render a catalog listing:
@@ -44,7 +46,19 @@ export type SlugKind = "product" | "category" | "brand"
  * the category. Preserving the other precedence would mean always paying for
  * the product lookup, which is the cost being avoided.
  */
-export async function resolveSlugKind(slug: string): Promise<SlugKind> {
+/**
+ * What a slug is, resolved once per request.
+ *
+ * Wrapped in React's `cache()` because this runs in `generateMetadata` and
+ * again in the page, and each call costs two repository reads. Against the
+ * demo JSON that is free; against a real backend it was six HTTP requests to
+ * render one product page - two kind lookups per call plus the product
+ * fetch, all repeated. `cache()` collapses them to one each per request.
+ *
+ * The cache is per-request, not a data cache: nothing is held between
+ * requests, so there is no staleness to reason about.
+ */
+export const resolveSlugKind = cache(async (slug: string): Promise<SlugKind> => {
   const [category, brand] = await Promise.all([
     categoryRepository.getBySlug(slug),
     brandRepository.getBySlug(slug),
@@ -52,7 +66,33 @@ export async function resolveSlugKind(slug: string): Promise<SlugKind> {
   if (category) return "category"
   if (brand) return "brand"
   return "product"
-}
+})
+
+/**
+ * The product for a slug, resolved once per request, for the same reason.
+ * Returns null for a slug that is not a product, and for one that is not
+ * publicly visible.
+ *
+ * ## The status check is not redundant
+ *
+ * While the route prerendered every product, `generateStaticParams` filtered
+ * on `status === "active"` and `dynamicParams = false` meant that list WAS
+ * the gate: a draft or archived product had no page because it had no param.
+ * Rendering on demand removed that gate, so the check has to live here.
+ *
+ * The demo repository happens to filter in `getBySlug`, which hides the
+ * problem locally. The adapter template does not - it fetches
+ * `/products/{slug}` and maps whatever comes back, and it marks unpriced
+ * items `"draft"` itself. So on a real backend this is the difference between
+ * an unreleased product being invisible and it being one URL guess away.
+ * Checking here means it holds whatever a project's repository does.
+ */
+export const resolveProduct = cache(async (slug: string) => {
+  const kind = await resolveSlugKind(slug)
+  if (kind !== "product") return null
+  const product = await productRepository.getBySlug(slug)
+  return product?.status === "active" ? product : null
+})
 
 function emptyMeta(page: number): PaginationMeta {
   return {
@@ -111,77 +151,22 @@ export async function loadBrandListing(
   const brand = await brandRepository.getBySlug(slug)
   if (!brand) return null
 
-  // ProductFilters has no `brand` field, so the brand's products are selected
-  // here rather than by the repository. That means asking for a page large
-  // enough to hold the whole catalog and slicing locally.
-  //
-  // This is fine for a file-backed catalog and WRONG against a real API, which
-  // will cap the page size and return page 1 with a 200 - the same silent
-  // truncation that affects app/sitemap.ts. Adding a brand filter (or a cursor)
-  // to ProductRepository is the real fix; see the enumeration item in
-  // the starter backlog.
-  const all: PaginatedResult<Product> = await productRepository.list(
-    undefined,
-    undefined,
-    { page: 1, limit: 10_000 }
-  )
-  const brandProducts = all.items.filter((p) => p.brandId === brand.id)
+  // One page, filtered by the repository. This used to ask for the whole
+  // catalog with a huge limit and filter here: every brand page view pulled
+  // the entire product set, and against a real API - which caps the page
+  // size and returns page 1 with a 200 - the listing silently lost products.
+  const result = await productRepository.getByBrand(brand.slug, {
+    page,
+    limit: LISTING_PAGE_SIZE,
+  })
 
-  const total = brandProducts.length
-  const totalPages = Math.max(1, Math.ceil(total / LISTING_PAGE_SIZE))
-  const start = (page - 1) * LISTING_PAGE_SIZE
-
-  if (total === 0) {
+  if (result.pagination.total === 0) {
     return { brand, products: [], pagination: emptyMeta(page) }
   }
 
   return {
     brand,
-    products: brandProducts.slice(start, start + LISTING_PAGE_SIZE),
-    pagination: {
-      total,
-      page,
-      limit: LISTING_PAGE_SIZE,
-      totalPages,
-      hasNext: page < totalPages,
-      hasPrev: page > 1,
-    },
+    products: result.items,
+    pagination: result.pagination,
   }
-}
-
-/**
- * Every /{slug}/page/{n} worth prerendering: one entry per category and brand
- * per page BEYOND the first (page 1 lives at /{slug}). Returns nothing on a
- * catalog small enough to fit one page, which is the demo data's case.
- */
-export async function listingPageParams(): Promise<
-  { slug: string; n: string }[]
-> {
-  const [categories, brands, all] = await Promise.all([
-    categoryRepository.list(),
-    brandRepository.list(),
-    productRepository.list(undefined, undefined, { page: 1, limit: 10_000 }),
-  ])
-
-  const params: { slug: string; n: string }[] = []
-
-  for (const category of categories) {
-    const { pagination } = await productRepository.getByCategory(category.slug, {
-      page: 1,
-      limit: LISTING_PAGE_SIZE,
-    })
-    for (let n = 2; n <= pagination.totalPages; n++) {
-      params.push({ slug: category.slug, n: String(n) })
-    }
-  }
-
-  for (const brand of brands) {
-    const count = all.items.filter((p) => p.brandId === brand.id).length
-    const totalPages = Math.ceil(count / LISTING_PAGE_SIZE)
-    for (let n = 2; n <= totalPages; n++) {
-      params.push({ slug: brand.slug, n: String(n) })
-    }
-  }
-
-  return params
 }

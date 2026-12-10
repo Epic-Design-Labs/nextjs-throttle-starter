@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import Link from "next/link"
+import { ProductLink } from "./product-link"
 import Image from "next/image"
 import { Heart } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
@@ -55,7 +55,7 @@ export function ProductCard({ product }: ProductCardProps) {
   }
 
   return (
-    <Link href={`/${product.slug}`} className="group">
+    <ProductLink href={`/${product.slug}`} className="group">
       <div className="relative aspect-square overflow-hidden rounded-lg bg-neutral-100">
         <Image
           src={image?.url ?? PLACEHOLDER_IMAGE}
@@ -103,6 +103,6 @@ export function ProductCard({ product }: ProductCardProps) {
           </p>
         )}
       </div>
-    </Link>
+    </ProductLink>
   )
 }

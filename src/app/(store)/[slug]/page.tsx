@@ -7,38 +7,61 @@ import { BrandView } from "./brand-view"
 import {
   loadBrandListing,
   loadCategoryListing,
+  resolveProduct,
   resolveSlugKind,
 } from "./listing"
 import { formatPrice } from "@/lib/utils"
 import { isUnpriced } from "@/lib/pricing"
 import { siteConfig } from "@/lib/config"
-import data from "@/data/products.json"
 
 interface SlugPageProps {
   params: Promise<{ slug: string }>
 }
 
-// Only render slugs returned by generateStaticParams — any other slug
-// automatically gets a proper 404 response. Rebuild/redeploy to pick
-// up new products, categories, or brands.
-//
-// Flipping this to `true` (common when the catalog lives in a live PIM) turns
-// unknown slugs into **soft-404s**: the route-level loading.tsx commits a 200
-// before the resolver can call notFound(). Read
-// docs/live-pim-dynamicparams.md first — the recipe is: verify existence in
-// generateMetadata, and delete [slug]/loading.tsx.
-export const dynamicParams = false
+/**
+ * Taxonomy is prerendered; products are rendered on demand and cached.
+ *
+ * Prerendering every product does not scale. The catalog is the part that
+ * grows, it is the part that changes between deploys, and a build that walks
+ * all of it is a build that gets slower every month and fails outright when
+ * the backend has a bad minute. Categories and brands are few, stable, and
+ * are what people land on, so they are worth the build time.
+ *
+ * `dynamicParams = true` is what lets an un-prerendered product render.
+ * It brings the soft-404 trap with it, so the recipe from
+ * docs/live-pim-dynamicparams.md is applied here and must stay applied:
+ *
+ *   1. generateMetadata resolves the slug and calls notFound() for an
+ *      unknown one. It runs BEFORE the response commits, so the status is a
+ *      real 404.
+ *   2. There is no route-level loading.tsx. One would commit a 200 and
+ *      stream a skeleton before the resolver could object, turning every
+ *      typo'd URL into an indexable empty page.
+ *
+ * If you add a loading.tsx back, you undo (2). Put Suspense boundaries
+ * inside the page instead.
+ */
+export const dynamicParams = true
+
+/**
+ * How long a rendered page stays fresh. An hour suits a catalog edited
+ * through the day; shorten it for pricing that moves, or revalidate by tag
+ * from a PIM webhook and raise it.
+ */
+export const revalidate = 3600
 
 export async function generateStaticParams() {
-  const productSlugs = data.products
-    .filter((p) => p.status === "active")
-    .map((p) => ({ slug: p.slug }))
-  const categorySlugs = data.categories.map((c) => ({ slug: c.slug }))
-  const brandSlugs = (data as { brands?: { slug: string }[] }).brands?.map(
-    (b) => ({ slug: b.slug })
-  ) ?? []
+  // Taxonomy only, and from the repositories rather than the demo JSON, so
+  // this keeps working when the catalog is swapped for a live backend.
+  const [categories, brands] = await Promise.all([
+    categoryRepository.list(),
+    brandRepository.list(),
+  ])
 
-  return [...productSlugs, ...categorySlugs, ...brandSlugs]
+  return [
+    ...categories.map((c) => ({ slug: c.slug })),
+    ...brands.map((b) => ({ slug: b.slug })),
+  ]
 }
 
 export async function generateMetadata({
@@ -47,8 +70,7 @@ export async function generateMetadata({
   const { slug } = await params
   const kind = await resolveSlugKind(slug)
 
-  const product =
-    kind === "product" ? await productRepository.getBySlug(slug) : null
+  const product = await resolveProduct(slug)
   if (product) {
     const variant = product.variants[0]
     const unpriced = isUnpriced(variant)
@@ -110,16 +132,18 @@ export async function generateMetadata({
     }
   }
 
-  return { title: "Not Found" }
+  // A real 404, raised before the response commits. Returning a title here
+  // instead would render the page shell with a 200 - the soft-404 this
+  // route's config note warns about.
+  notFound()
 }
 
 export default async function SlugPage({ params }: SlugPageProps) {
   const { slug } = await params
   const kind = await resolveSlugKind(slug)
 
-  // Check product first
-  const product =
-    kind === "product" ? await productRepository.getBySlug(slug) : null
+  // Resolved once per request and shared with generateMetadata.
+  const product = await resolveProduct(slug)
   if (product) {
     // Pick the most specific category (prefer one with a parentId, i.e. a subcategory)
     const productCategories = await Promise.all(

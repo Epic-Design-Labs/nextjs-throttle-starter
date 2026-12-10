@@ -32,6 +32,12 @@ function applyFilters(items: Product[], filters?: ProductFilters): Product[] {
     }
   }
 
+  if (filters.brand) {
+    const brands = (data as { brands?: { id: string; slug: string }[] }).brands ?? []
+    const brand = brands.find((b) => b.slug === filters.brand)
+    result = brand ? result.filter((p) => p.brandId === brand.id) : []
+  }
+
   if (filters.priceRange) {
     const { min, max } = filters.priceRange
     result = result.filter((p) => {
@@ -149,6 +155,17 @@ export const jsonProductRepository: ProductRepository = {
       (p) => p.categoryIds.includes(category.id) && p.status === "active"
     )
     return paginate(categoryProducts, pagination)
+  },
+
+  async getByBrand(brandSlug, pagination) {
+    const brands = (data as { brands?: { id: string; slug: string }[] }).brands ?? []
+    const brand = brands.find((b) => b.slug === brandSlug)
+    if (!brand) return paginate([], pagination)
+
+    const brandProducts = products.filter(
+      (p) => p.brandId === brand.id && p.status === "active"
+    )
+    return paginate(brandProducts, pagination)
   },
 
   async search(query, pagination) {

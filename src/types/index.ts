@@ -327,6 +327,8 @@ export interface PriceRange {
 
 export interface ProductFilters {
   category?: string
+  /** Brand slug. Filtering here lets the backend do it; see getByBrand. */
+  brand?: string
   priceRange?: PriceRange
   inStock?: boolean
   search?: string
@@ -382,11 +384,33 @@ export interface ProductRepository {
     sort?: SortOption,
     pagination?: PaginationParams
   ): Promise<PaginatedResult<Product>>
+  /**
+   * A product by slug, or null.
+   *
+   * MUST return only publicly visible products - `status === "active"`. A
+   * draft or archived product has to read as "no such product" here, because
+   * this is what the storefront's product page resolves through and pages
+   * render on demand: anything this returns is a public URL.
+   */
   getBySlug(slug: string): Promise<Product | null>
+  /** By id. Used for internal lookups, so this one may return any status. */
   getById(id: string): Promise<Product | null>
   getFeatured(limit?: number): Promise<Product[]>
   getByCategory(
     categorySlug: string,
+    pagination?: PaginationParams
+  ): Promise<PaginatedResult<Product>>
+  /**
+   * One page of a brand's products.
+   *
+   * The brand listing used to fetch the whole catalog with a huge `limit` and
+   * filter in the page, which meant every brand page view pulled the entire
+   * product set - and silently truncated against a real API, which caps the
+   * page size. Filtering belongs in the repository, where the backend can do
+   * it.
+   */
+  getByBrand(
+    brandSlug: string,
     pagination?: PaginationParams
   ): Promise<PaginatedResult<Product>>
   search(

@@ -24,8 +24,9 @@ interface PostProps {
 }
 
 export async function generateStaticParams() {
-  const { items } = await blogRepository.list({ page: 1, limit: 10_000 })
-  return items.map((p) => ({ slug: p.slug }))
+  // listAllSlugs, not list({ limit: 10_000 }). See the repository note.
+  const slugs = await blogRepository.listAllSlugs()
+  return slugs.map((slug) => ({ slug }))
 }
 
 export async function generateMetadata({
@@ -33,7 +34,10 @@ export async function generateMetadata({
 }: PostProps): Promise<Metadata> {
   const { slug } = await params
   const post = await blogRepository.getBySlug(slug)
-  if (!post) return { title: "Not Found" }
+  // A real 404 before the response commits, not a 200 with a "Not Found"
+  // title. Posts are prerendered, so this only matters if dynamicParams is
+  // ever turned on here - but the wrong shape is the one that gets copied.
+  if (!post) notFound()
 
   return {
     title: post.title,
