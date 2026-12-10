@@ -394,6 +394,17 @@ export interface ProductRepository {
     pagination?: PaginationParams
   ): Promise<PaginatedResult<Product>>
   /**
+   * Every active product slug, for the sitemap and for `generateStaticParams`.
+   *
+   * **Enumeration is not pagination.** Asking `list()` for a huge `limit` is
+   * what this replaces: a file-backed repository honours it, while a real API
+   * caps the page size and returns page 1 with a `200`, so the sitemap quietly
+   * holds a fraction of the catalog and nothing errors. An implementation must
+   * walk every page (or use the backend's feed/cursor endpoint) rather than
+   * assuming one request is enough.
+   */
+  listAllSlugs(): Promise<string[]>
+  /**
    * Resolve a variant + its parent product by variant id. Used by the
    * server-side cart routes to price items authoritatively — never trust
    * the client for unitPrice.

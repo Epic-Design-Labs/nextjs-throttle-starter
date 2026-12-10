@@ -27,8 +27,11 @@ const STATIC_PATHS = [
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Fetch all dynamic content from the repository layer so swapping
   // backends (CMS, DB, API) doesn't break the sitemap.
-  const [productsResult, categories, brands] = await Promise.all([
-    productRepository.list(undefined, undefined, { page: 1, limit: 10_000 }),
+  // listAllSlugs, NOT list({ limit: 10_000 }). A big limit looks like
+  // enumeration and is not: a real API caps the page size and returns page 1
+  // with a 200, so the sitemap silently holds a fraction of the catalog.
+  const [productSlugs, categories, brands] = await Promise.all([
+    productRepository.listAllSlugs(),
     categoryRepository.list(),
     brandRepository.list(),
   ])
@@ -42,9 +45,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: p.priority,
   }))
 
-  const productEntries: MetadataRoute.Sitemap = productsResult.items.map((p) => ({
-    url: `${siteConfig.url}/${p.slug}`,
-    lastModified: p.updatedAt ? new Date(p.updatedAt) : now,
+  const productEntries: MetadataRoute.Sitemap = productSlugs.map((slug) => ({
+    url: `${siteConfig.url}/${slug}`,
+    lastModified: now,
     changeFrequency: "weekly",
     priority: 0.8,
   }))

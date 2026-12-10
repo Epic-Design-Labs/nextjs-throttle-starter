@@ -114,6 +114,37 @@ async function handleThrottleEvent(event: ThrottleWebhookEvent): Promise<void> {
       break
     }
 
+    // Shipment progress. checkout-sdk 2.4 retired `order.fulfilled` and
+    // `order.closed` in favour of these, so a store wired only to
+    // `order.completed` hears nothing when an order actually ships.
+    case "order.awaiting_shipment":
+    case "order.partially_shipped":
+    case "order.shipped": {
+      const orderId = orderIdFromEvent(event)
+      if (!orderId) break
+      const order = await safeGetOrder(orderId)
+      console.info("[throttle:webhook] order shipment update", {
+        type: event.type,
+        orderId,
+        orderNumber: order?.orderNumber,
+        // `effectiveStatus` is the one to act on: `status` alone still reads
+        // "completed" for an order that was refunded or put on hold.
+        status: order?.effectiveStatus ?? order?.status,
+      })
+      // ── YOUR CODE ──
+      // • update your own order record's shipment state
+      // • send the buyer tracking, or let Throttle's notifications do it
+      break
+    }
+
+    case "order.cancelled": {
+      const orderId = orderIdFromEvent(event)
+      console.info("[throttle:webhook] order cancelled", { orderId })
+      // ── YOUR CODE ──
+      // • release reserved stock, stop any fulfilment already queued
+      break
+    }
+
     // ── Payments ─────────────────────────────────────────────────────
     case "payment.captured": {
       const orderId = orderIdFromEvent(event)
