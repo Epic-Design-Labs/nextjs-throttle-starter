@@ -12,24 +12,20 @@
  * one usually grows a handful over the first few weeks of real search logs.
  *
  * ---------------------------------------------------------------------------
- * Worked examples from two live stores, to copy the shape from:
+ * Worked examples, using this starter's own demo catalog:
  *
  * ```ts
  * export const REWRITES: Rewrite[] = [
- *   // "12 valve" / "24-valve" -> 12v / 24v, because the names say "12V".
- *   [/\b(12|24)[\s-]*valves?\b/g, "$1v"],
- *   // "6.7L" / "6.7 liter" -> 6.7, because the names say "6.7 Cummins".
- *   [/\b(\d\.\d)[\s-]*(?:l|liter|litre)\b/g, "$1"],
+ *   // "12 oz" / "12-ounce" -> 12oz, which is how the SKUs write it.
+ *   [/\b(\d{1,2})[\s-]*(?:oz|ounce)s?\b/g, "$1oz"],
  *   // Two words the catalog writes as one.
- *   [/\bborg[\s-]*warner\b/g, "borgwarner"],
- *   // "4th gen" -> a token TERM_FORMS can then expand (see below).
- *   [/\b([45])th[\s-]*gen(?:eration)?\b/g, "$1thgen"],
+ *   [/\bpour[\s-]*over\b/g, "pourover"],
  * ]
  *
  * export const TERM_FORMS: TermForms = {
- *   // The catalog says both "4th Gen" and "4G"; a shopper types either.
- *   "4thgen": ["4th gen", "4g"],
- *   borgwarner: ["borgwarner", "borg warner"],
+ *   // One product, three spellings a shopper might type.
+ *   tshirt: ["t-shirt", "tshirt", "t shirt"],
+ *   pourover: ["pour-over", "pour over", "pourover"],
  * }
  * ```
  *

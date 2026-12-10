@@ -41,7 +41,7 @@ type CspDirectives = Record<string, string[]>
  * back to `default-src 'self'` and third-party media (e.g. a support widget's
  * notification sound) is blocked.
  *
- * TODO (hardening, see docs/STARTER-IMPROVEMENTS.md §E): drop 'unsafe-inline'
+ * TODO (hardening): drop 'unsafe-inline'
  * via a nonce pipeline and scope connect-src/img-src off the https: wildcard.
  */
 const baseCsp: CspDirectives = {
@@ -84,10 +84,11 @@ const previewCsp: CspDirectives = {
  * it must not pull `server-only` modules or vendor SDKs into its bundle. A
  * module that is switched off (its env keys absent) contributes nothing.
  *
- *   import { zendeskCsp } from "@/lib/zendesk/csp"
- *   const connectorCsp: CspDirectives[] = [zendeskCsp]
+ *   import { chatWidgetCsp } from "@/lib/chat-widget/csp"
+ *   const connectorCsp: CspDirectives[] = [chatWidgetCsp]
  *
- * See docs/STARTER-IMPROVEMENTS.md §C for the module contract.
+ * The module contract: self-contained, env-gated, exports its own CSP
+ * fragment, and ships a note saying how to remove it.
  */
 const connectorCsp: CspDirectives[] = []
 

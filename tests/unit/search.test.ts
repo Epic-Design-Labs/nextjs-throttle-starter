@@ -79,15 +79,19 @@ describe("searchTerms", () => {
   })
 
   it("applies store rewrites before splitting", () => {
+    // The documented examples, exercised so the docs cannot drift from the code.
     const rewrites: [RegExp, string][] = [
-      [/\b(12|24)[\s-]*valves?\b/g, "$1v"],
-      [/\bborg[\s-]*warner\b/g, "borgwarner"],
+      [/\b(\d{1,2})[\s-]*(?:oz|ounce)s?\b/g, "$1oz"],
+      [/\bpour[\s-]*over\b/g, "pourover"],
     ]
-    expect(searchTerms("12 valve", { rewrites })).toEqual(["12v"])
-    expect(searchTerms("24-valves", { rewrites })).toEqual(["24v"])
-    expect(searchTerms("borg warner turbo", { rewrites })).toEqual([
-      "borgwarner",
-      "turbo",
+    expect(searchTerms("12 oz", { rewrites })).toEqual(["12oz"])
+    expect(searchTerms("12-ounce beans", { rewrites })).toEqual([
+      "12oz",
+      "beans",
+    ])
+    expect(searchTerms("pour over coffee", { rewrites })).toEqual([
+      "pourover",
+      "coffee",
     ])
   })
 })

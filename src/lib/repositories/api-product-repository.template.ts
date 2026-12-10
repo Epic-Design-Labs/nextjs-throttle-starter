@@ -226,7 +226,7 @@ function toProduct(api: ApiProduct): Product {
     // rendered with dangerouslySetInnerHTML and must hold TRUSTED HTML only -
     // mapping an upstream plain-text field into it makes it an XSS vector and
     // eats its newlines besides. Until the model grows a plain-text field
-    // (longDescription, tracked in docs/STARTER-IMPROVEMENTS.md), either render
+    // (longDescription, which is on the starter backlog), either render
     // it yourself with `whitespace-pre-line` or escape it before assigning.
     images: (api.images ?? []).map((image) => ({
       url: image.url,

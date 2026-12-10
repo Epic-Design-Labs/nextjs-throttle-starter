@@ -119,7 +119,7 @@ export async function loadBrandListing(
   // will cap the page size and return page 1 with a 200 - the same silent
   // truncation that affects app/sitemap.ts. Adding a brand filter (or a cursor)
   // to ProductRepository is the real fix; see the enumeration item in
-  // docs/STARTER-IMPROVEMENTS.md.
+  // the starter backlog.
   const all: PaginatedResult<Product> = await productRepository.list(
     undefined,
     undefined,

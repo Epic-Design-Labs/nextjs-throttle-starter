@@ -170,16 +170,16 @@ describe("fetchWithRetry", () => {
 describe("fetchRetryOptionsFromEnv", () => {
   it("reads the per-adapter tuning vars", () => {
     expect(
-      fetchRetryOptionsFromEnv("MINIPIM", {
-        MINIPIM_FETCH_MAX_ATTEMPTS: "5",
-        MINIPIM_FETCH_TIMEOUT_MS: "2500",
+      fetchRetryOptionsFromEnv("CATALOG", {
+        CATALOG_FETCH_MAX_ATTEMPTS: "5",
+        CATALOG_FETCH_TIMEOUT_MS: "2500",
       })
     ).toEqual({ maxAttempts: 5, timeoutMs: 2500 })
   })
 
   it("falls through to defaults on unset or junk values", () => {
     expect(
-      fetchRetryOptionsFromEnv("MINIPIM", { MINIPIM_FETCH_MAX_ATTEMPTS: "nope" })
+      fetchRetryOptionsFromEnv("CATALOG", { CATALOG_FETCH_MAX_ATTEMPTS: "nope" })
     ).toEqual({ maxAttempts: undefined, timeoutMs: undefined })
   })
 })
