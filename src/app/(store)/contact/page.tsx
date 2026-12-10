@@ -7,18 +7,18 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { PageHeader } from "@/components/ui/page-header"
-import { Mail, Globe, GitFork } from "lucide-react"
+import { Mail, Globe } from "lucide-react"
 import { toast } from "sonner"
 import { contactFormSchema } from "@/lib/validators"
+import { siteConfig } from "@/lib/config"
+
+const EMPTY = { name: "", email: "", subject: "", message: "" }
 
 export default function ContactPage() {
   const [loading, setLoading] = useState(false)
-  const [form, setForm] = useState({
-    name: "",
-    email: "",
-    subject: "",
-    message: "",
-  })
+  const [form, setForm] = useState(EMPTY)
+  // Honeypot. Hidden from buyers and from screen readers; bots fill it in.
+  const [company, setCompany] = useState("")
 
   function handleChange(
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
@@ -26,7 +26,7 @@ export default function ContactPage() {
     setForm((f) => ({ ...f, [e.target.name]: e.target.value }))
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
 
     const result = contactFormSchema.safeParse(form)
@@ -36,40 +36,84 @@ export default function ContactPage() {
     }
 
     setLoading(true)
-    // In production, send to support@epicdesignlabs.com via API route or form service
-    setTimeout(() => {
-      toast.success("Message sent! We'll get back to you soon.")
-      setForm({ name: "", email: "", subject: "", message: "" })
+    try {
+      // This used to be a setTimeout and a success toast. The message went
+      // nowhere and the buyer was told it had been sent. Report what actually
+      // happened, including the failures.
+      const res = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ...result.data, company }),
+      })
+
+      if (!res.ok) {
+        const payload = (await res.json().catch(() => null)) as {
+          error?: string
+        } | null
+        toast.error(payload?.error ?? "We could not send your message.")
+        return
+      }
+
+      toast.success("Message sent. We'll get back to you soon.")
+      setForm(EMPTY)
+    } catch {
+      toast.error("We could not reach the server. Please try again.")
+    } finally {
       setLoading(false)
-    }, 500)
+    }
   }
+
+  const contactEmail = siteConfig.contact.email
+  const websiteUrl = siteConfig.url
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-16 sm:px-6 lg:px-8">
       <PageHeader
         title="Contact Us"
-        description="Have a question about the starter template, need help with customization, or want to work with our team? We'd love to hear from you."
+        description="Have a question about an order, a product, or anything else? Send us a message and we'll get back to you."
       />
 
       <div className="mt-12 grid gap-8 lg:grid-cols-3">
-        {/* Contact info cards */}
+        {/* Contact info. Each card is configuration-driven and hides itself
+            when unset, so an unedited starter shows nothing rather than
+            someone else's details. */}
         <div className="space-y-4 lg:col-span-1">
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2 text-sm">
-                <Mail className="h-4 w-4" />
-                Email
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <a
-                href="mailto:support@epicdesignlabs.com"
-                className="text-sm text-muted-foreground hover:text-foreground hover:underline"
-              >
-                support@epicdesignlabs.com
-              </a>
-            </CardContent>
-          </Card>
+          {contactEmail && (
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2 text-sm">
+                  <Mail className="h-4 w-4" />
+                  Email
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <a
+                  href={`mailto:${contactEmail}`}
+                  className="text-sm text-muted-foreground hover:text-foreground hover:underline"
+                >
+                  {contactEmail}
+                </a>
+              </CardContent>
+            </Card>
+          )}
+          {siteConfig.contact.phone && (
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2 text-sm">
+                  <Globe className="h-4 w-4" />
+                  Phone
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <a
+                  href={`tel:${siteConfig.contact.phone.replace(/[^\d+]/g, "")}`}
+                  className="text-sm text-muted-foreground hover:text-foreground hover:underline"
+                >
+                  {siteConfig.contact.phone}
+                </a>
+              </CardContent>
+            </Card>
+          )}
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2 text-sm">
@@ -79,30 +123,10 @@ export default function ContactPage() {
             </CardHeader>
             <CardContent>
               <a
-                href="https://epicdesignlabs.com"
-                target="_blank"
-                rel="noopener"
+                href={websiteUrl}
                 className="text-sm text-muted-foreground hover:text-foreground hover:underline"
               >
-                epicdesignlabs.com
-              </a>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2 text-sm">
-                <GitFork className="h-4 w-4" />
-                GitHub
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <a
-                href="https://github.com/Epic-Design-Labs/nextjs-ecommerce-starter"
-                target="_blank"
-                rel="noopener"
-                className="text-sm text-muted-foreground hover:text-foreground hover:underline"
-              >
-                View on GitHub
+                {websiteUrl.replace(/^https?:\/\//, "")}
               </a>
             </CardContent>
           </Card>
@@ -144,7 +168,7 @@ export default function ContactPage() {
                 <Input
                   id="subject"
                   name="subject"
-                  placeholder="Template question, customization help, or project inquiry"
+                  placeholder="What can we help with?"
                   value={form.subject}
                   onChange={handleChange}
                   required
@@ -156,7 +180,7 @@ export default function ContactPage() {
                 <Textarea
                   id="message"
                   name="message"
-                  placeholder="Tell us about your project or question..."
+                  placeholder="How can we help?"
                   rows={5}
                   value={form.message}
                   onChange={handleChange}
@@ -164,6 +188,20 @@ export default function ContactPage() {
                   aria-required="true"
                 />
               </div>
+
+              {/* Honeypot: off-screen, not announced, never tab-focusable. */}
+              <div aria-hidden="true" className="sr-only">
+                <Label htmlFor="company">Company</Label>
+                <Input
+                  id="company"
+                  name="company"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  value={company}
+                  onChange={(e) => setCompany(e.target.value)}
+                />
+              </div>
+
               <Button type="submit" className="w-full sm:w-auto" disabled={loading}>
                 {loading ? "Sending..." : "Send Message"}
               </Button>

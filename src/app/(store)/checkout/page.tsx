@@ -6,6 +6,13 @@ import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { useCartStore } from "@/store/cart"
@@ -16,6 +23,7 @@ import { formatPrice } from "@/lib/utils"
 import { Loader2 } from "lucide-react"
 import { toast } from "sonner"
 import type { CheckoutSession } from "@/types"
+import { US_STATES } from "@/lib/us-states"
 import { useAddresses, useCustomer } from "@/hooks/use-throttle-account"
 
 const CHECKOUT_BASE_URL =
@@ -485,7 +493,33 @@ export default function CheckoutPage() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="state">State</Label>
-                  <Input id="state" name="state" value={form.state} onChange={handleChange} required />
+                  {/* A picker for US addresses, free text for everywhere else.
+                      A hardcoded US list on an international form is a buyer
+                      who cannot enter their own address. */}
+                  {form.country.trim().toUpperCase() === "US" ? (
+                    <Select
+                      value={form.state}
+                      onValueChange={(value) =>
+                        // onValueChange can hand back null when the
+                        // selection is cleared; the form field is a string.
+                        setForm((f) => ({ ...f, state: value ?? "" }))
+                      }
+                      required
+                    >
+                      <SelectTrigger id="state" aria-label="State">
+                        <SelectValue placeholder="Select a state" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {US_STATES.map((state) => (
+                          <SelectItem key={state.code} value={state.code}>
+                            {state.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <Input id="state" name="state" value={form.state} onChange={handleChange} required />
+                  )}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="postalCode">ZIP code</Label>
