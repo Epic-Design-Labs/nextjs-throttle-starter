@@ -267,3 +267,29 @@ describe("a saturated limiter protects limited clients without locking out new o
     expect(trackedKeyCountForTests()).toBeLessThanOrEqual(MAX_BUCKETS)
   })
 })
+
+describe("eviction prefers the clients with the least to lose", () => {
+  it("evicts count-1 buckets and leaves a part-way client's count intact", async () => {
+    const { checkRateLimit, MAX_BUCKETS, resetRateLimitsForTests: reset } =
+      await import("@/lib/http/rate-limit")
+    reset()
+    const opts = { limit: 5, windowMs: 60_000 }
+
+    // A real buyer four requests into their allowance.
+    const partway = "contact:198.51.100.90"
+    for (let i = 0; i < 4; i++) checkRateLimit(partway, opts)
+
+    // Fill the rest of the map with clients that sent once.
+    for (let i = 0; i < MAX_BUCKETS; i++) {
+      checkRateLimit(`contact:single-${i}`, opts)
+    }
+
+    // Admitting a newcomer evicts count-1 buckets, not the part-way client.
+    expect(checkRateLimit("contact:newcomer-2", opts).ok).toBe(true)
+
+    // The part-way client has one request left, then is limited - their
+    // count was not handed back.
+    expect(checkRateLimit(partway, opts).ok).toBe(true)
+    expect(checkRateLimit(partway, opts).ok).toBe(false)
+  })
+})

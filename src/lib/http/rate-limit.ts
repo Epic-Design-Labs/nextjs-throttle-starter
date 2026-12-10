@@ -13,6 +13,23 @@
  * because the swap is small: give `check` the same signature backed by Redis
  * or your WAF and nothing else changes. Do that before a form that costs
  * money per submission goes live.
+ *
+ * ## The residual, stated plainly
+ *
+ * A fixed-window counter in a bounded map cannot be made airtight against a
+ * caller who can mint distinct identities. The map has a ceiling, so
+ * something has to give when it is full, and every option gives something:
+ *
+ * - evicting a blocked client resets them (a bypass);
+ * - refusing new keys locks out everyone (a denial of service);
+ * - evicting a part-way client, which is what this does, hands back the
+ *   count they had accrued - at most `limit - 1` requests, and only to a
+ *   client who was not blocked yet.
+ *
+ * The third is chosen because it is the least damaging, and the escalation
+ * below makes it rarer still. It is not nothing. If this limiter is the only
+ * thing standing between a caller and something expensive, it is the wrong
+ * tool - use a shared store or a WAF, where the count is not yours to lose.
  */
 
 export interface RateLimitResult {
@@ -78,13 +95,23 @@ function hasRoomForNewKey(now: number, limit: number): boolean {
   }
   if (buckets.size < MAX_BUCKETS) return true
 
-  // Insertion order, so the entries closest to resetting come first.
+  // Evict the least-progressed buckets first, escalating only as needed.
+  //
+  // Any eviction gives that client back whatever count they had accrued, so
+  // the cost is minimised by taking the ones with the least to give back. A
+  // flood produces count-1 buckets, which is exactly what the first pass
+  // removes, so a real buyer part-way through their allowance is untouched
+  // in practice. `count >= limit` is never evicted at any level: that is the
+  // blocked client whose reset would be the actual bypass.
   const target = Math.ceil(MAX_BUCKETS / 10)
   let evicted = 0
-  for (const [key, bucket] of buckets) {
-    if (bucket.count >= limit) continue // limited: evicting it IS the bypass
-    buckets.delete(key)
-    if (++evicted >= target) break
+
+  for (let level = 1; level < limit && evicted < target; level++) {
+    for (const [key, bucket] of buckets) {
+      if (bucket.count !== level) continue
+      buckets.delete(key)
+      if (++evicted >= target) break
+    }
   }
 
   return buckets.size < MAX_BUCKETS
