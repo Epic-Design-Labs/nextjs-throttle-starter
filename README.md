@@ -202,7 +202,6 @@ scripts/
   ci.yml                      # lint + unit tests + build on push / PR
 docs/
   CUSTOMIZATION.md            # Full customization guide
-  STARTER-IMPROVEMENTS.md     # Backlog of starter changes from client builds
   live-pim-dynamicparams.md   # Soft-404 recipe when pointing at a live PIM
   dev-server-memory-leak.md   # Why `npm run dev` runs under a watchdog
 ```
@@ -411,7 +410,7 @@ For local dev, expose your dev server with a tunnel (ngrok, cloudflared, etc.) a
 | Guarantee | How |
 |-----------|-----|
 | **No price tampering.** Server is the only source of truth for line-item prices. | `POST /api/throttle/cart/{id}/items` accepts only `{ variantId, quantity }`; `name`, `unitPrice`, `imageUrl`, `description` are read from `productRepository.findVariant(variantId)`. |
-| **No enumeration of order routes.** `/api/throttle/orders*` is auth-gated and never takes a customer id from request input. | The customer id comes from the Clerk session; unauthenticated requests get 401 and an unconfigured auth provider gets 501. The `[id]` route compares `order.customerId` to the session **when both are present** — it is not yet deny-by-default, and the starter does not yet link a Throttle customer to the cart/session, so that comparison is usually skipped. Tightening it (plus customer linking and guest receipt tokens) is tracked as §B1 in `docs/STARTER-IMPROVEMENTS.md`. |
+| **No enumeration of order routes.** `/api/throttle/orders*` is auth-gated and never takes a customer id from request input. | The customer id comes from the Clerk session; unauthenticated requests get 401 and an unconfigured auth provider gets 501. The `[id]` route compares `order.customerId` to the session **when both are present** — it is not yet deny-by-default, and the starter does not yet link a Throttle customer to the cart/session, so that comparison is usually skipped. Tightening it (plus customer linking and guest receipt tokens) is on the starter backlog. |
 | **No SSRF via path traversal.** Dynamic route params can't redirect upstream fetches. | `requireUuid()` at every dynamic-route boundary rejects non-UUID segments with `400 invalid_id` before any id reaches the SDK. |
 | **Webhooks verified.** Both Throttle and Clerk webhooks are HMAC/svix-verified before any handler runs. | `src/lib/throttle/webhook.ts` (HMAC-SHA256 + timestamp tolerance) and `verifyWebhook` from `@clerk/nextjs/webhooks`. |
 | **CSP locked down.** Inline frames + external script origins explicitly allow-listed; no `'unsafe-eval'`. | `src/proxy.ts` composes `clerkMiddleware()` with a strict CSP allowing only `clerk.com`, `clerk.accounts.dev`, `checkout.usethrottle.dev`, plus per-connector fragments for the modules you enable. |
@@ -453,7 +452,7 @@ interface CheckoutProvider {
 | `/blog`, `/blog/[slug]` | Blog index + post (markdown + frontmatter) |
 | `/pages`, `/pages/[slug]` | CMS pages index + page (markdown + frontmatter) |
 | `/about` | About the starter + Epic Design Labs |
-| `/contact` | Contact details (static — no form handler until the mailer module lands; see `docs/STARTER-IMPROVEMENTS.md` C5) |
+| `/contact` | Contact details (static — no form handler until a mailer module lands) |
 | `/faq` | FAQ accordion |
 | `/policies/*` | Shipping, returns, privacy, terms |
 | `/sitemap` | Human-readable sitemap (the XML for crawlers is at `/sitemap.xml`) |
@@ -490,10 +489,14 @@ so a fresh clone builds out of the box.
 
 ## Contributing / roadmap
 
-`docs/STARTER-IMPROVEMENTS.md` is the running backlog of starter changes
-distilled from real client builds — statuses, per-item "Done-when" checks, and
-the decisions behind what was deferred. Read it before designing something new,
-and append findings after every project.
+The running backlog of starter changes — distilled from real builds, with
+statuses, per-item "Done-when" checks and the reasoning behind what was
+deferred — is kept in the team's internal notes rather than in this repository,
+which is public. Ask for it before designing something new.
+
+**Nothing in this repo may identify a client**: no names, domains, launch
+dates, tax or shipping configuration, vendor stacks, or incidents on their
+sites. Keep examples generic or drawn from the demo catalog.
 
 ## Need Help?
 

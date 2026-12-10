@@ -20,9 +20,9 @@
  *     last-good — otherwise a static build happily bakes an empty nav.
  *
  * Per-adapter tuning comes from env, so each connector can be dialed
- * independently (`MINIPIM_FETCH_MAX_ATTEMPTS`, `MINIPIM_FETCH_TIMEOUT_MS`, …):
+ * independently (`CATALOG_FETCH_MAX_ATTEMPTS`, `CATALOG_FETCH_TIMEOUT_MS`, …):
  *
- *   fetchWithRetry(url, init, fetchRetryOptionsFromEnv("MINIPIM"))
+ *   fetchWithRetry(url, init, fetchRetryOptionsFromEnv("CATALOG"))
  */
 
 export interface FetchWithRetryOptions {

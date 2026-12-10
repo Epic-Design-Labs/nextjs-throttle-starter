@@ -24,6 +24,8 @@ This version has breaking changes — APIs, conventions, and file structure may 
 - **Security headers and CSP live in `src/proxy.ts`** — Next 16's replacement
   for `middleware.ts`. The CSP is composed: a base policy, a preview-only
   fragment, and a `connectorCsp` array that optional modules register into.
-- **`docs/STARTER-IMPROVEMENTS.md`** is the running backlog of starter changes
-  distilled from client builds. Check it before designing something new, and
-  append findings after every project.
+- **The starter backlog is kept outside this repo.** Findings distilled from
+  client builds live in the team's internal notes, not in `docs/` - this
+  repository is public, so nothing here may name a client, their domain, their
+  tax or shipping configuration, their vendors, or an incident on their site.
+  Ask for the current backlog before designing something new.

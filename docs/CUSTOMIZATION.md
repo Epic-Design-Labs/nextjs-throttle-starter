@@ -155,10 +155,10 @@ when shoppers type something the catalog spells differently:
 
 ```ts
 export const REWRITES: Rewrite[] = [
-  // "12 valve" / "24-valve" -> 12v / 24v, because the names say "12V".
-  [/\b(12|24)[\s-]*valves?\b/g, "$1v"],
+  // "12 oz" / "12-ounce" -> 12oz, which is how the SKUs write it.
+  [/\b(\d{1,2})[\s-]*(?:oz|ounce)s?\b/g, "$1oz"],
   // Two words the catalog writes as one.
-  [/\bborg[\s-]*warner\b/g, "borgwarner"],
+  [/\bpour[\s-]*over\b/g, "pourover"],
 ]
 ```
 
@@ -169,9 +169,9 @@ a word.
 
 ```ts
 export const TERM_FORMS: TermForms = {
-  // The catalog says both "4th Gen" and "4G"; shoppers type either.
-  "4thgen": ["4th gen", "4g"],
-  borgwarner: ["borgwarner", "borg warner"],
+  // One product, three spellings a shopper might type.
+  tshirt: ["t-shirt", "tshirt", "t shirt"],
+  pourover: ["pour-over", "pour over", "pourover"],
 }
 ```
 
