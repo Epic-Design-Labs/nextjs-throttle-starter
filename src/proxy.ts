@@ -1,39 +1,31 @@
 import { NextResponse } from "next/server"
 import type { NextRequest } from "next/server"
-import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server"
 
 // Next 16 renamed the `middleware` file convention to `proxy` (same runtime,
 // same exports — see node_modules/next/dist/docs/01-app/03-api-reference/
 // 03-file-conventions/proxy.md). This file replaces the former
 // src/middleware.ts; `next build` warns on the old name.
 
-const isProtectedRoute = createRouteMatcher([
-  "/account(.*)",
-  "/api/throttle/orders(.*)",
-  "/api/throttle/customer-addresses(.*)",
-  "/api/throttle/customer-payment-methods(.*)",
-  "/api/throttle/subscriptions(.*)",
-  // /api/throttle/subscriptions/[id] action routes are also auth-gated
-  // by the matcher above (subscriptions(.*) catches subpaths).
-  "/api/account(.*)",
-  "/api/auth/me",
-])
-
-const clerkConfigured = Boolean(
-  process.env.CLERK_SECRET_KEY && process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
-)
-
 /**
- * A set of CSP additions, keyed by directive. Both the base policy and every
- * optional connector module speak this shape so the final header is *composed*
- * from whatever is enabled, rather than shipping a fixed superset of origins
- * for integrations this storefront may not use.
+ * There is no auth gate here any more.
+ *
+ * Buyer accounts run on Throttle storefront auth, whose access token lives in
+ * the browser and never reaches the server, so the proxy cannot tell a
+ * signed-in buyer from a guest. Account routes gate themselves on what the
+ * client knows (see src/app/(store)/account), and the server routes that still
+ * hold the secret key never identify a buyer - they work from a cart id or a
+ * webhook signature. Adding a `customerId` parameter to one of them would be
+ * forgeable; don't.
  */
+
 type CspDirectives = Record<string, string[]>
 
 /**
- * Base policy — core storefront only: self, Clerk (auth), Throttle (checkout
- * embed).
+ * Base policy — core storefront only: self and Throttle (the checkout embed).
+ *
+ * Buyer auth needs no origins of its own: `@usethrottle/auth` is bundled into
+ * the app rather than loaded from a vendor script, and its calls to Throttle
+ * are already covered by `connect-src https:`.
  *
  * No `'unsafe-eval'`: nothing in the production bundle needs it. `img-src` and
  * `media-src` stay permissive (`https:`) because product/CMS media comes from
@@ -46,23 +38,13 @@ type CspDirectives = Record<string, string[]>
  */
 const baseCsp: CspDirectives = {
   "default-src": ["'self'"],
-  "script-src": [
-    "'self'",
-    "'unsafe-inline'",
-    "https://*.clerk.accounts.dev",
-    "https://*.clerk.com",
-  ],
+  "script-src": ["'self'", "'unsafe-inline'"],
   "style-src": ["'self'", "'unsafe-inline'"],
   "img-src": ["'self'", "data:", "blob:", "https:"],
   "media-src": ["'self'", "data:", "blob:", "https:"],
   "font-src": ["'self'", "https://fonts.gstatic.com"],
   "connect-src": ["'self'", "https:", "wss:"],
-  "frame-src": [
-    "'self'",
-    "https://*.clerk.accounts.dev",
-    "https://*.clerk.com",
-    "https://checkout.usethrottle.dev",
-  ],
+  "frame-src": ["'self'", "https://checkout.usethrottle.dev"],
   "frame-ancestors": ["'none'"],
 }
 
@@ -135,20 +117,10 @@ function applySecurityHeaders(response: NextResponse): NextResponse {
   return response
 }
 
-// When Clerk is configured, route through clerkMiddleware so the
-// auth() helper has a session on /account and /api/throttle/orders.
-// Without keys we just apply security headers — no auth context, so
-// protected routes stay 401 (handled in the route handlers).
-export default clerkConfigured
-  ? clerkMiddleware(async (auth, request) => {
-      if (isProtectedRoute(request)) {
-        await auth.protect()
-      }
-      return applySecurityHeaders(NextResponse.next())
-    })
-  : function proxy(_request: NextRequest) {
-      return applySecurityHeaders(NextResponse.next())
-    }
+// Security headers only. See the note above on why there is no auth gate.
+export default function proxy(_request: NextRequest) {
+  return applySecurityHeaders(NextResponse.next())
+}
 
 export const config = {
   matcher: [

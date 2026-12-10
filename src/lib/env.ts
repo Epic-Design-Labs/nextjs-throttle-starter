@@ -23,12 +23,14 @@ const envSchema = z.object({
     .default("https://checkout.usethrottle.dev"),
   NEXT_PUBLIC_THROTTLE_PARENT_ORIGIN: z.string().url().optional(),
 
-  // Clerk — clerk.com (default auth provider)
-  CLERK_SECRET_KEY: z.string().startsWith("sk_").optional(),
-  NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: z.string().startsWith("pk_").optional(),
-  // Webhook signing secret from clerk.com → Webhooks → Endpoint settings.
-  // svix uses this to validate user.created / user.updated payloads.
-  CLERK_WEBHOOK_SIGNING_SECRET: z.string().optional(),
+  // Buyer accounts — Throttle storefront auth. The publishable key is the
+  // only thing it needs, and it is public by design: every buyer-scoped call
+  // is made by the browser and scoped by the buyer's own token. Absent, the
+  // storefront runs permanently signed-out and guest checkout is unaffected.
+  NEXT_PUBLIC_THROTTLE_PUBLISHABLE_KEY: z
+    .string()
+    .startsWith("pk_")
+    .optional(),
 })
 
 export type Env = z.infer<typeof envSchema>

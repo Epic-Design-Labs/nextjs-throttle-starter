@@ -1,11 +1,11 @@
 import type { Metadata } from "next"
 import { Inter } from "next/font/google"
-import { ClerkProvider } from "@clerk/nextjs"
 import { NextIntlClientProvider } from "next-intl"
 import { getLocale, getMessages } from "next-intl/server"
 import { Toaster } from "sonner"
 import { siteConfig } from "@/lib/config"
-import { isClerkConfigured } from "@/lib/auth"
+import { AuthProvider } from "@/components/auth/auth-provider"
+import "@usethrottle/auth/styles.css"
 import "./globals.css"
 import { serializeJsonLd } from "@/lib/json-ld"
 
@@ -64,25 +64,15 @@ export default async function RootLayout({
             __html: serializeJsonLd([organizationJsonLd, websiteJsonLd]),
           }}
         />
-        <NextIntlClientProvider messages={messages}>
-          {children}
-        </NextIntlClientProvider>
+        <AuthProvider>
+          <NextIntlClientProvider messages={messages}>
+            {children}
+          </NextIntlClientProvider>
+        </AuthProvider>
         <Toaster position="bottom-right" />
       </body>
     </html>
   )
 
-  // Only mount ClerkProvider when Clerk is configured. Without keys
-  // the provider would still mount but render auth components in a
-  // permanent loading state — confusing for offline / starter-preview.
-  // Clerk's <SignIn /> heading defaults to "Sign in to {applicationName}"
-  // (the Clerk Dashboard app name). Override the localization string so it
-  // reads a plain "Sign In" instead.
-  return isClerkConfigured ? (
-    <ClerkProvider
-      localization={{ signIn: { start: { title: "Sign In" } } }}
-    >
-      {body}
-    </ClerkProvider>
-  ) : body
+  return body
 }

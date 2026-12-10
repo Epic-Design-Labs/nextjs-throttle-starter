@@ -2,17 +2,17 @@
 
 How to customize this starter for your store. The storefront, theming,
 catalog, and i18n are all driven by a few config files. The commerce
-engine ([Throttle](https://usethrottle.dev)) and auth ([Clerk](https://clerk.com))
+engine and buyer accounts ([Throttle](https://usethrottle.dev))
 are pre-wired but swappable.
 
-For the architecture of the Throttle + Clerk integration (cart sync,
+For the architecture of the Throttle integration (cart sync,
 checkout, webhooks, customer mirror, security), see the **How the
 Throttle integration works** and **Authentication** sections of the
 [README](../README.md).
 
 ## Quick Start Checklist
 
-1. Copy `.env.local.example` → `.env.local` and fill in your Throttle + Clerk keys (see [Environment Variables](#environment-variables))
+1. Copy `.env.local.example` → `.env.local` and fill in your Throttle keys (see [Environment Variables](#environment-variables))
 2. Update `src/lib/config.ts` with your store name, contact info, and social links
 3. Update product data in `src/data/products.json` (images fall back to `public/images/products/placeholder.png`)
 4. Edit theme colors in `src/app/globals.css`
@@ -254,17 +254,30 @@ interface CheckoutProvider {
 2. Re-point the export in `src/lib/checkout/index.ts`
 3. Add a webhook route under `src/app/api/`
 
-## Authentication (Clerk)
+## Buyer accounts (Throttle storefront auth)
 
-Clerk is the default auth provider, behind a pluggable `AuthProvider` seam (`src/lib/auth/*`). On a buyer's first authenticated request, the Clerk user is mirrored to a Throttle customer (the Clerk user id is stored as the customer's `externalId`), so orders, addresses, and subscriptions scope to that customer.
+Accounts run on `@usethrottle/auth`. Set `NEXT_PUBLIC_THROTTLE_PUBLISHABLE_KEY`
+(the `pk_...` from the same store as your API key) and sign-in, sign-up,
+password reset, email verification and the whole account area work.
 
-**To use it**, set `CLERK_SECRET_KEY` + `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`. Without them, the starter falls back to a localStorage-backed mock auth so the UI still renders, and the order-read routes return `501` (they refuse to identify a buyer from request input alone).
+Leave it unset and the storefront runs permanently signed-out: `/auth` and
+`/account` say accounts are unavailable, and guest checkout is unaffected.
 
-**To swap providers** (NextAuth, Lucia, magic-link, etc.):
+**The browser owns the session.** The access token lives in memory in the
+browser and never reaches the server, so no route handler can identify a buyer
+and none tries. Account data is read browser-direct, scoped by the buyer's own
+token. What links a buyer to their order is the cart, claimed for them at
+sign-in - see `src/components/auth/auth-provider.tsx`.
 
-1. Implement the one-method `AuthProvider` interface in `src/lib/auth/types.ts`
-2. Re-point the export in `src/lib/auth/index.ts`
-3. Replace the auth route pages in `src/app/(store)/auth/*` with your provider's UI
+**Import the guarded hooks** from `src/hooks/use-throttle-account.ts`, not the
+SDK's. The SDK's hooks throw when no provider is mounted, which would
+white-screen `/checkout` for every guest whenever the key is missing.
+
+**To swap providers**, replace `src/components/auth/auth-provider.tsx`, the
+guarded hooks, and the `/auth` and `/account` routes. Be aware that anything
+needing a server-readable session is a bigger change than it looks: the
+buyer-scoped server routes were deleted precisely because this SDK cannot
+provide one.
 
 ## Internationalization (i18n)
 
@@ -302,7 +315,7 @@ Pre-defined ecommerce events include `addToCart`, `purchase`, `search`, `viewPro
 
 ## Security Headers
 
-Security headers + CSP are configured in `src/proxy.ts` (Next 16's replacement for `middleware.ts`), composed with Clerk's middleware. The CSP runs in `report-only` mode in development and enforces in production, and already allow-lists Clerk and the Throttle checkout origin. It is *composed*: a `baseCsp` for the core storefront, a preview-only fragment (gated on `VERCEL_ENV`), and a `connectorCsp` array where each optional module registers its own origins. Add an entry there — or extend `baseCsp` — when you introduce external scripts (analytics, other SDKs).
+Security headers + CSP are configured in `src/proxy.ts` (Next 16's replacement for `middleware.ts`). The CSP runs in `report-only` mode in development and enforces in production, and already allow-lists the Throttle checkout origin. Buyer auth needs no origins of its own - the SDK is bundled rather than loaded from a vendor script. It is *composed*: a `baseCsp` for the core storefront, a preview-only fragment (gated on `VERCEL_ENV`), and a `connectorCsp` array where each optional module registers its own origins. Add an entry there — or extend `baseCsp` — when you introduce external scripts (analytics, other SDKs).
 
 ## Environment Variables
 
@@ -316,12 +329,10 @@ All env vars are validated in `src/lib/env.ts` with Zod. Copy `.env.local.exampl
 | `THROTTLE_STORE_ID` | yes | UUID of the Throttle store/application carts + orders attach to. |
 | `THROTTLE_WEBHOOK_SECRET` | for webhooks | Verifies signatures on `/api/throttle/webhook`. |
 
-**Clerk (auth)**
+**Buyer accounts (optional)**
 
 | Var | Required | Purpose |
 |-----|----------|---------|
-| `CLERK_SECRET_KEY` | yes | Server-side secret key (`sk_…`). |
-| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | yes | Browser publishable key (`pk_…`). |
-| `CLERK_WEBHOOK_SIGNING_SECRET` | for webhooks | Verifies `/api/webhooks/clerk` (customer mirror). |
+| `NEXT_PUBLIC_THROTTLE_PUBLISHABLE_KEY` | for accounts | Publishable key (`pk_…`) from the same store as `THROTTLE_API_KEY`. Unset means the store runs signed-out. |
 
-Path/origin defaults (`NEXT_PUBLIC_CLERK_SIGN_IN_URL`, `NEXT_PUBLIC_THROTTLE_CHECKOUT_URL`, etc.) ship in the committed `.env` and rarely need changing — override in `.env.local` only if you mount things differently.
+Origin defaults (`NEXT_PUBLIC_THROTTLE_CHECKOUT_URL`, etc.) ship in the committed `.env` and rarely need changing — override in `.env.local` only if you point at a different environment.
