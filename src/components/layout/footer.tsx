@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { Separator } from "@/components/ui/separator"
 import { siteConfig } from "@/lib/config"
+import { policyRepository } from "@/lib/repositories"
 
 function IconTwitter({ className }: { className?: string }) {
   return (
@@ -56,15 +57,15 @@ const footerLinks = {
     { name: "FAQ", href: "/faq" },
     { name: "Sitemap", href: "/sitemap" },
   ],
-  legal: [
-    { name: "Shipping Policy", href: "/policies/shipping" },
-    { name: "Returns & Refunds", href: "/policies/returns" },
-    { name: "Privacy Policy", href: "/policies/privacy" },
-    { name: "Terms of Service", href: "/policies/terms" },
-  ],
 }
 
-export function Footer() {
+export async function Footer() {
+  // Legal links come from the published policies, not a hardcoded list. All
+  // four policies ship as drafts, so an untouched starter shows no Legal
+  // column at all rather than four links to pages that 404 - and a store that
+  // publishes two of them gets exactly those two.
+  const policies = await policyRepository.list()
+
   return (
     <footer className="border-t bg-white">
       <div className="mx-auto max-w-[1440px] px-4 py-12 sm:px-6 lg:px-8">
@@ -113,22 +114,24 @@ export function Footer() {
             </ul>
           </div>
 
-          {/* Legal */}
-          <div>
-            <h3 className="text-sm font-semibold">Legal</h3>
-            <ul className="mt-4 space-y-2">
-              {footerLinks.legal.map((link) => (
-                <li key={link.name}>
-                  <Link
-                    href={link.href}
-                    className="text-sm text-muted-foreground transition-colors hover:text-foreground"
-                  >
-                    {link.name}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
+          {/* Legal - omitted entirely when no policy is published */}
+          {policies.length > 0 && (
+            <div>
+              <h3 className="text-sm font-semibold">Legal</h3>
+              <ul className="mt-4 space-y-2">
+                {policies.map((policy) => (
+                  <li key={policy.slug}>
+                    <Link
+                      href={`/policies/${policy.slug}`}
+                      className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+                    >
+                      {policy.title}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
 
         <Separator className="my-8" />
@@ -137,15 +140,19 @@ export function Footer() {
           <p className="text-xs text-muted-foreground">
             &copy; {siteConfig.copyrightYear} {siteConfig.name}. All rights reserved.
             <br className="sm:hidden" />
-            {" "}Design by{" "}
-            <a
-              href="https://epicdesignlabs.com"
-              target="_blank"
-              rel="noopener"
-              className="underline hover:text-foreground"
-            >
-              Epic Design Labs
-            </a>
+            {siteConfig.attribution && (
+              <>
+                {" "}Design by{" "}
+                <a
+                  href={siteConfig.attribution.url}
+                  target="_blank"
+                  rel="noopener"
+                  className="underline hover:text-foreground"
+                >
+                  {siteConfig.attribution.name}
+                </a>
+              </>
+            )}
           </p>
           <div className="flex items-center gap-4">
             <a href="#" className="text-muted-foreground transition-colors hover:text-foreground" aria-label="Twitter">

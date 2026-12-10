@@ -45,6 +45,23 @@ This version has breaking changes — APIs, conventions, and file structure may 
   `notFound()`, turning every unknown URL into a soft-404. Existence is checked
   in `generateMetadata`, which runs before the response commits. See
   `docs/live-pim-dynamicparams.md`.
+- **Policies ship as drafts, and that is the feature.** `content/policies/*.md`
+  all carry `draft: true`, so an untouched starter 404s them, omits the
+  footer's Legal column and leaves them out of the sitemap. Their text has
+  invented shipping rates and a privacy policy no lawyer has read; a fork that
+  launched with it would be publishing terms that are not its own. Don't
+  publish them to make a page look finished. `showDrafts()` in
+  `src/lib/content/visibility.ts` is the single rule - drafts show in
+  `next dev`, hide in production, and `CONTENT_SHOW_DRAFTS` forces either way
+  for a staging or pre-launch preview.
+- **Prose belongs in `content/`, not in a component.** Policies and About are
+  markdown. A page that needs a configured value uses a `{{token}}` from
+  `src/lib/content/tokens.ts` - a closed set, not a template language. An
+  unknown token renders literally on purpose: a policy that silently loses a
+  sentence is the failure nobody notices.
+- **Studio attribution comes from `siteConfig.attribution`.** It used to be
+  `epicdesignlabs.com` hardcoded in five places, which every fork inherited.
+  One edit changes or removes it everywhere.
 - **Security headers and CSP live in `src/proxy.ts`** — Next 16's replacement
   for `middleware.ts`. The CSP is composed: a base policy, a preview-only
   fragment, and a `connectorCsp` array that optional modules register into.

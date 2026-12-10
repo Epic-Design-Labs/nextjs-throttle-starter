@@ -4,6 +4,7 @@ import {
   productRepository,
   categoryRepository,
   brandRepository,
+  policyRepository,
 } from "@/lib/repositories"
 
 // Static public routes. Admin, account, auth, and checkout are excluded
@@ -18,10 +19,8 @@ const STATIC_PATHS = [
   { path: "/contact", priority: 0.6, changeFrequency: "monthly" as const },
   { path: "/faq", priority: 0.5, changeFrequency: "monthly" as const },
   { path: "/sitemap", priority: 0.3, changeFrequency: "monthly" as const },
-  { path: "/policies/shipping", priority: 0.3, changeFrequency: "yearly" as const },
-  { path: "/policies/returns", priority: 0.3, changeFrequency: "yearly" as const },
-  { path: "/policies/privacy", priority: 0.3, changeFrequency: "yearly" as const },
-  { path: "/policies/terms", priority: 0.3, changeFrequency: "yearly" as const },
+  // Policies are NOT listed here. They come from content files and ship as
+  // drafts, so a hardcoded list would advertise four URLs that 404.
 ]
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -30,10 +29,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // listAllSlugs, NOT list({ limit: 10_000 }). A big limit looks like
   // enumeration and is not: a real API caps the page size and returns page 1
   // with a 200, so the sitemap silently holds a fraction of the catalog.
-  const [productSlugs, categories, brands] = await Promise.all([
+  const [productSlugs, categories, brands, policies] = await Promise.all([
     productRepository.listAllSlugs(),
     categoryRepository.list(),
     brandRepository.list(),
+    policyRepository.list(),
   ])
 
   const now = new Date()
@@ -66,10 +66,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.6,
   }))
 
+  const policyEntries: MetadataRoute.Sitemap = policies.map((policy) => ({
+    url: `${siteConfig.url}/policies/${policy.slug}`,
+    lastModified: now,
+    changeFrequency: "yearly",
+    priority: 0.3,
+  }))
+
   return [
     ...staticEntries,
     ...productEntries,
     ...categoryEntries,
     ...brandEntries,
+    ...policyEntries,
   ]
 }
