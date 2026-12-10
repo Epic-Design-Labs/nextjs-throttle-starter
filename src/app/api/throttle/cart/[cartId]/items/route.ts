@@ -2,9 +2,8 @@ import { NextResponse, type NextRequest } from "next/server"
 import { z } from "zod"
 import { env } from "@/lib/env"
 import { ThrottleApiError, addCartItem } from "@/lib/throttle"
-import { productRepository } from "@/lib/repositories"
 import { requireUuid } from "@/lib/http/validate"
-import { isUnpriced } from "@/lib/pricing"
+import { RepriceError, repriceLine } from "@/lib/checkout/reprice"
 
 // Price and display name come from the server-side catalog, NEVER from
 // the client. Accepting `unitPrice` from the request body would let
@@ -56,76 +55,27 @@ export async function POST(
     )
   }
 
-  const resolved = await productRepository.findVariant(parsed.data.variantId)
-  if (!resolved) {
-    return NextResponse.json(
-      {
-        error: {
-          code: "unknown_variant",
-          message: `No variant with id "${parsed.data.variantId}".`,
-        },
-      },
-      { status: 400 }
-    )
+  // One implementation decides what a cart line is - see
+  // src/lib/checkout/reprice.ts. The checkout path calls the same function, so
+  // the two cannot drift apart on pricing again.
+  let line
+  try {
+    line = await repriceLine({
+      variantId: parsed.data.variantId,
+      quantity: parsed.data.quantity,
+    })
+  } catch (error) {
+    if (error instanceof RepriceError) {
+      return NextResponse.json(
+        { error: { code: error.code, message: error.message } },
+        { status: 400 }
+      )
+    }
+    throw error
   }
-  const { product, variant } = resolved
-
-  // The real guard. The PDP blocks this in its handler too, but the client is
-  // not the authority: a variant with no price cannot become a cart line, or
-  // the order total silently treats it as free.
-  if (isUnpriced(variant)) {
-    return NextResponse.json(
-      {
-        error: {
-          code: "unpriced_variant",
-          message:
-            "This item has no price yet and cannot be added to the cart. Contact us for a quote.",
-        },
-      },
-      { status: 400 }
-    )
-  }
-
-  if (product.status !== "active") {
-    return NextResponse.json(
-      {
-        error: {
-          code: "variant_unavailable",
-          message: "Product is not available for purchase.",
-        },
-      },
-      { status: 400 }
-    )
-  }
-
-  const variantLabel = variant.options
-    .map((o) => o.value)
-    .filter(Boolean)
-    .join(" / ")
-  const displayName = variantLabel
-    ? `${product.name} — ${variantLabel}`
-    : product.name
-  const rawImageUrl = variant.images[0]?.url ?? product.images[0]?.url
-  // Throttle validates imageUrl as an absolute http(s) URL. The starter's
-  // seed data uses relative /images/* paths, so we drop those — better
-  // than failing the cart sync. If the merchant supplies absolute CDN
-  // URLs in products.json, they flow through.
-  const imageUrl =
-    rawImageUrl && /^https?:\/\//i.test(rawImageUrl) ? rawImageUrl : undefined
 
   try {
-    const item = await addCartItem(cartId, {
-      name: displayName,
-      unitPrice: variant.price,
-      quantity: parsed.data.quantity,
-      referenceId: variant.id,
-      imageUrl,
-      metadata: {
-        productId: product.id,
-        slug: product.slug,
-        sku: variant.sku,
-      },
-    })
+    const item = await addCartItem(cartId, line)
     return NextResponse.json({ item }, { status: 201 })
   } catch (error) {
     if (error instanceof ThrottleApiError) {

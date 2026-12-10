@@ -2,10 +2,14 @@ import { NextResponse, after, type NextRequest } from "next/server"
 import { z } from "zod"
 import { checkoutProvider } from "@/lib/checkout"
 import { ThrottleApiError } from "@/lib/throttle"
+import { RepriceError } from "@/lib/checkout/reprice"
 import { authProvider, isClerkConfigured } from "@/lib/auth"
 import { saveAddressIfNew } from "@/lib/throttle/customer-addresses"
 import type { Cart, CartItem } from "@/types"
 
+// `price` and `lineTotal` are accepted for the response's display subtotal
+// only. They are NOT trusted for charging: every line is re-priced from the
+// catalog in src/lib/checkout/reprice.ts before anything reaches Throttle.
 const ItemSchema = z.object({
   id: z.string(),
   variantId: z.string(),
@@ -131,6 +135,20 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json(session, { status: 201 })
   } catch (error) {
+    // A line that cannot be priced from the catalog is the buyer's problem to
+    // see, not a 500: the variant is gone, inactive, or quote-only.
+    if (error instanceof RepriceError) {
+      return NextResponse.json(
+        {
+          error: {
+            code: error.code,
+            message: error.message,
+            ...(error.variantId ? { variantId: error.variantId } : {}),
+          },
+        },
+        { status: 400 }
+      )
+    }
     if (error instanceof ThrottleApiError) {
       return NextResponse.json(
         {
