@@ -56,6 +56,10 @@ const nextConfig: NextConfig = {
   // start timing out.
   experimental: {
     staticGenerationMaxConcurrency: 3,
+    // Retry a page that failed to prerender rather than failing the build on
+    // one bad response. The build is where waiting is cheap; see the budget
+    // split in src/lib/http/fetch-with-retry.ts.
+    staticGenerationRetryCount: 2,
   },
 
   // Redirects are defined in src/lib/redirects.ts — edit there.

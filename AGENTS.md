@@ -32,6 +32,12 @@ This version has breaking changes — APIs, conventions, and file structure may 
   Asking `list()` for a huge `limit` works against the demo JSON and silently
   truncates against a real API, which caps the page size and returns page 1
   with a 200.
+- **Taxonomy is prerendered; products render on demand.** `[slug]` ships
+  `dynamicParams = true`, so do NOT add a `loading.tsx` to
+  `src/app/(store)/[slug]/` - it commits a 200 before the resolver can call
+  `notFound()`, turning every unknown URL into a soft-404. Existence is checked
+  in `generateMetadata`, which runs before the response commits. See
+  `docs/live-pim-dynamicparams.md`.
 - **Security headers and CSP live in `src/proxy.ts`** — Next 16's replacement
   for `middleware.ts`. The CSP is composed: a base policy, a preview-only
   fragment, and a `connectorCsp` array that optional modules register into.

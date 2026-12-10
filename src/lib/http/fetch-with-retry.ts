@@ -77,14 +77,53 @@ function positiveInt(raw: string | undefined): number | undefined {
  * adapter can be tuned per environment without a code change. Unset or
  * non-numeric values fall through to the defaults.
  */
+/**
+ * True while pages are being prerendered, false when serving a request.
+ *
+ * `next build` sets NEXT_PHASE to "phase-production-build". It is the only
+ * signal available inside a repository, which has no idea whether it is being
+ * called from a build worker or a request handler.
+ */
+function isBuildPhase(env: Record<string, string | undefined>): boolean {
+  return env.NEXT_PHASE === "phase-production-build"
+}
+
+/**
+ * Retry options from the environment, with separate budgets for the build and
+ * for serving requests.
+ *
+ * **The build can afford to wait; a buyer cannot.** A build retrying a flaky
+ * PIM for thirty seconds costs thirty seconds of CI and produces a correct
+ * page. The same budget on a request leaves someone staring at a spinner, and
+ * holds a server worker while they do - so a backend wobble turns into a
+ * queue, which turns into an outage that is yours rather than the PIM's.
+ *
+ * So the runtime budget is deliberately the smaller one. Defaults:
+ *
+ *   build    4 attempts, 15s per attempt
+ *   runtime  2 attempts, 5s per attempt
+ *
+ * `<PREFIX>_FETCH_MAX_ATTEMPTS` / `_TIMEOUT_MS` still override both. To set
+ * them apart explicitly, use `<PREFIX>_BUILD_FETCH_*` and
+ * `<PREFIX>_RUNTIME_FETCH_*`.
+ */
 export function fetchRetryOptionsFromEnv(
   prefix: string,
   env: Record<string, string | undefined> = process.env
 ): FetchWithRetryOptions {
-  return {
-    maxAttempts: positiveInt(env[`${prefix}_FETCH_MAX_ATTEMPTS`]),
-    timeoutMs: positiveInt(env[`${prefix}_FETCH_TIMEOUT_MS`]),
-  }
+  const phase = isBuildPhase(env) ? "BUILD" : "RUNTIME"
+
+  const attempts =
+    positiveInt(env[`${prefix}_${phase}_FETCH_MAX_ATTEMPTS`]) ??
+    positiveInt(env[`${prefix}_FETCH_MAX_ATTEMPTS`]) ??
+    (phase === "BUILD" ? 4 : 2)
+
+  const timeoutMs =
+    positiveInt(env[`${prefix}_${phase}_FETCH_TIMEOUT_MS`]) ??
+    positiveInt(env[`${prefix}_FETCH_TIMEOUT_MS`]) ??
+    (phase === "BUILD" ? 15_000 : 5_000)
+
+  return { maxAttempts: attempts, timeoutMs }
 }
 
 /** Parse `Retry-After` (delta-seconds or HTTP-date) into ms, if usable. */

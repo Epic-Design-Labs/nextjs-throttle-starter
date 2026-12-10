@@ -397,6 +397,13 @@ export const apiProductRepository: ProductRepository = {
     }
   },
 
+  async getByBrand(brandSlug: string, pagination?: PaginationParams) {
+    // Filter at the backend. The previous shape - fetch everything, filter in
+    // the page - pulled the whole catalog on every brand page view and
+    // truncated silently once the API capped the page size.
+    return this.list({ brand: brandSlug }, undefined, pagination)
+  },
+
   async listAllSlugs(): Promise<string[]> {
     // Walk every page. This is the method the sitemap depends on, and the
     // failure it exists to prevent is silent: ask a real API for
