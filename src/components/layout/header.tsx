@@ -5,7 +5,7 @@ import { Search, ShoppingBag, User, Menu, Heart, ChevronDown } from "lucide-reac
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
 import { SearchModal } from "@/components/search/search-modal"
 import { cn } from "@/lib/utils"
-import { shopLinks, mobileMenuSections } from "@/lib/navigation"
+import { fallbackShopLinks, staticMenuSections } from "@/lib/navigation"
 import { siteConfig } from "@/lib/config"
 import { useTranslations } from "next-intl"
 import { useState, useEffect } from "react"
@@ -22,6 +22,21 @@ interface HeaderProps {
 
 export function Header({ categories = [] }: HeaderProps) {
   const allCategories = categories
+
+  // The shop nav comes from the catalog, not from a hardcoded list. Hardcoded
+  // slugs stop existing the moment a real catalog lands, and the whole primary
+  // nav 404s. The static list is the outage fallback, used only when the
+  // category read comes back empty.
+  const topLevelCategories = allCategories
+    .filter((c) => !c.parentId)
+    .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))
+
+  const shopNav =
+    topLevelCategories.length > 0
+      ? topLevelCategories.map((c) => ({ name: c.name, href: `/${c.slug}` }))
+      : fallbackShopLinks
+
+  const menuSections = [{ label: "Shop", items: shopNav }, ...staticMenuSections]
   const t = useTranslations("nav")
   const tCommon = useTranslations("common")
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -71,7 +86,7 @@ export function Header({ categories = [] }: HeaderProps) {
             </div>
 
             <nav className="flex flex-1 flex-col overflow-y-auto px-6 pb-8">
-              {mobileMenuSections.map((section, sectionIdx) => (
+              {menuSections.map((section, sectionIdx) => (
                 <div key={section.label}>
                   {sectionIdx > 0 && <div className="my-4 border-t" />}
                   <p className="mb-2 mt-4 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
@@ -139,7 +154,7 @@ export function Header({ categories = [] }: HeaderProps) {
 
         {/* Desktop nav */}
         <nav className="hidden lg:flex lg:gap-6">
-          {shopLinks.map((item) => (
+          {shopNav.map((item) => (
             <Link
               key={item.name}
               href={item.href}

@@ -21,6 +21,17 @@ This version has breaking changes — APIs, conventions, and file structure may 
   Before raising a limit or bypassing it, read
   `docs/dev-server-memory-leak.md`: runaway `node` processes have two different
   causes there, and only one of them is a memory problem.
+- **Never cache an outage.** No repository read on a page-render path may
+  turn a backend error into "not found" or an empty list. ISR caches whatever
+  a render returns, so a swallowed error is served as truth until the next
+  revalidation, and nothing logs it. Let it throw. `.catch(() => [])` on a
+  page is the shape to look for; it reads like graceful degradation and is the
+  opposite. (Guards that are genuinely optional - a best-effort write after
+  the response, say - are fine.)
+- **Enumeration is not pagination.** Use `listAllSlugs()` for "every product".
+  Asking `list()` for a huge `limit` works against the demo JSON and silently
+  truncates against a real API, which caps the page size and returns page 1
+  with a 200.
 - **Security headers and CSP live in `src/proxy.ts`** — Next 16's replacement
   for `middleware.ts`. The CSP is composed: a base policy, a preview-only
   fragment, and a `connectorCsp` array that optional modules register into.

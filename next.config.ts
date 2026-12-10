@@ -48,9 +48,15 @@ const nextConfig: NextConfig = {
   // the demo repositories read local files, where throttling only slows builds.
   // See node_modules/next/dist/docs/01-app/03-api-reference/05-config/
   // 01-next-config-js/staticGeneration.md — these options are experimental.
-  // experimental: {
-  //   staticGenerationMaxConcurrency: 3,
-  // },
+  //
+  // Enabled rather than commented out: a commented-out config line is not a
+  // shipped default, and every project so far has had to rediscover this one.
+  // 3 is the conservative starting point for a live catalog; raise it toward
+  // Next's default of 8 if your backend is comfortable, and lower it if builds
+  // start timing out.
+  experimental: {
+    staticGenerationMaxConcurrency: 3,
+  },
 
   // Redirects are defined in src/lib/redirects.ts — edit there.
   async redirects() {

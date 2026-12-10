@@ -164,6 +164,12 @@ export const jsonProductRepository: ProductRepository = {
     return correctedQuery ? { ...result, correctedQuery } : result
   },
 
+  async listAllSlugs() {
+    // The demo catalog is one array, so enumeration is trivial here. It is
+    // not trivial against an API - see the contract note on the interface.
+    return products.filter((p) => p.status === "active").map((p) => p.slug)
+  },
+
   async findVariant(variantId) {
     for (const product of products) {
       const variant = product.variants.find((v) => v.id === variantId)

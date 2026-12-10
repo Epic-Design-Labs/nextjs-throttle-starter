@@ -397,6 +397,34 @@ export const apiProductRepository: ProductRepository = {
     }
   },
 
+  async listAllSlugs(): Promise<string[]> {
+    // Walk every page. This is the method the sitemap depends on, and the
+    // failure it exists to prevent is silent: ask a real API for
+    // `limit: 10_000` and it caps the page size, returns page 1 with a 200,
+    // and the sitemap ends up holding a fraction of the catalog with nothing
+    // in the logs to say so.
+    //
+    // If your backend has a feed or cursor endpoint, use it instead of this
+    // loop - it is cheaper and it is what the endpoint is for.
+    const slugs: string[] = []
+    const limit = 200
+    const MAX_PAGES = 500 // a stop, so a broken `hasNext` cannot spin forever
+
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      const result = await this.list(undefined, undefined, { page, limit })
+      for (const product of result.items) slugs.push(product.slug)
+      if (!result.pagination.hasNext || result.items.length === 0) break
+      if (page === MAX_PAGES) {
+        // Loud, because a truncated sitemap is otherwise invisible.
+        console.warn(
+          `[catalog] listAllSlugs stopped at ${MAX_PAGES} pages; the sitemap may be incomplete.`
+        )
+      }
+    }
+
+    return slugs
+  },
+
   async findVariant(variantId: string) {
     // Server-side pricing depends on this: the cart routes resolve the price
     // here and never trust the client. If your API has no variant endpoint,

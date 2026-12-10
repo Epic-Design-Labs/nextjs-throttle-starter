@@ -63,12 +63,14 @@ function Section({
 }
 
 export default async function SitemapPage() {
-  // Categories come from the repository layer so this page keeps working when
-  // the catalog is swapped for a live PIM/CMS. A backend hiccup degrades to the
-  // static sections rather than 500-ing the page.
-  const categories: Category[] = await categoryRepository
-    .list()
-    .catch(() => [])
+  // NEVER CACHE AN OUTAGE.
+  //
+  // This used to `.catch(() => [])`, which reads like graceful degradation and
+  // is the opposite on a cached page: ISR caches whatever a render returns, so
+  // one blip bakes a sitemap with no categories in it and serves that until
+  // the next revalidation. A throw fails the render, which is recoverable; a
+  // cached empty page is not, and nothing in the logs says it happened.
+  const categories: Category[] = await categoryRepository.list()
 
   const topLevel = categories
     .filter((category) => !category.parentId)
