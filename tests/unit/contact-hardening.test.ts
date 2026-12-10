@@ -215,7 +215,21 @@ describe("body ceiling is enforced on the stream, not after the read", () => {
   })
 })
 
-describe("a saturated limiter fails closed", () => {
+describe("a saturated limiter protects limited clients without locking out new ones", () => {
+  it("still serves a new legitimate client while a flood fills the map", async () => {
+    const { checkRateLimit, MAX_BUCKETS } = await import("@/lib/http/rate-limit")
+    const opts = { limit: 5, windowMs: 60_000 }
+
+    // A flood of keys that each send once, so none of them is limited.
+    for (let i = 0; i < MAX_BUCKETS + 500; i++) {
+      checkRateLimit(`contact:flood-${i}`, opts)
+    }
+
+    // Failing closed here would lock this person out of the contact form
+    // because somebody else filled the map.
+    expect(checkRateLimit("contact:198.51.100.250", opts).ok).toBe(true)
+  })
+
   it("refuses new keys rather than evicting a live bucket", async () => {
     const { checkRateLimit, MAX_BUCKETS, trackedKeyCountForTests } = await import(
       "@/lib/http/rate-limit"
@@ -233,7 +247,23 @@ describe("a saturated limiter fails closed", () => {
     }
 
     expect(trackedKeyCountForTests()).toBeLessThanOrEqual(MAX_BUCKETS)
-    // The victim's bucket survived, so their count was not reset by the flood.
+    // The victim's bucket survived, so their count was not reset by the
+    // flood. Evicting a limited bucket is itself the bypass.
     expect(checkRateLimit(victim, opts).ok).toBe(false)
+  })
+
+  it("evicts unlimited buckets before it ever refuses anyone", async () => {
+    const { checkRateLimit, MAX_BUCKETS, trackedKeyCountForTests } = await import(
+      "@/lib/http/rate-limit"
+    )
+    const opts = { limit: 5, windowMs: 60_000 }
+
+    for (let i = 0; i < MAX_BUCKETS; i++) checkRateLimit(`contact:one-shot-${i}`, opts)
+    expect(trackedKeyCountForTests()).toBe(MAX_BUCKETS)
+
+    // The map is full of clients that sent once. A new arrival is admitted,
+    // and the map stays within its ceiling.
+    expect(checkRateLimit("contact:newcomer", opts).ok).toBe(true)
+    expect(trackedKeyCountForTests()).toBeLessThanOrEqual(MAX_BUCKETS)
   })
 })

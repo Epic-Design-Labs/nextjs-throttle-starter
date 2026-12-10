@@ -43,18 +43,50 @@ function evictExpired(now: number) {
   }
 }
 
+let lastSweepAt = 0
+let lastCapacityWarningAt = 0
+
 /**
  * Make room for a new key, or report that there is none.
  *
- * Expired buckets are dropped. Live ones are NOT: evicting a live bucket
- * resets somebody's count, so an attacker able to mint enough distinct keys
- * could flush a limited client's bucket and start over. That is the bypass
- * this function exists to avoid, and it is why a full map fails closed
- * instead of making space.
+ * Three steps, in this order, and the order is the whole design:
+ *
+ * 1. Drop expired buckets. Always safe.
+ * 2. Drop buckets that are NOT currently limited - count below the limit.
+ *    Evicting one of those costs that client part of their allowance and
+ *    nothing else.
+ * 3. Only if every remaining bucket is actively limited, refuse the new key.
+ *
+ * What it must never do is evict a *limited* bucket, because that resets a
+ * blocked client's count and is itself the bypass. What it must also not do
+ * is refuse new keys the moment the map fills, because then anyone able to
+ * mint enough keys locks out every legitimate new client. Step 2 is what
+ * keeps those two failures apart.
+ *
+ * Reaching step 3 means 10,000 distinct clients are all actively rate
+ * limited. That is a flood, and the honest answer at that point is a shared
+ * limiter, not this one.
  */
-function hasRoomForNewKey(now: number): boolean {
+function hasRoomForNewKey(now: number, limit: number): boolean {
   if (buckets.size < MAX_BUCKETS) return true
-  evictExpired(now)
+
+  // The sweep is O(n). Throttle it so a sustained flood cannot turn every
+  // request into a full scan of the map.
+  if (now - lastSweepAt > 1000) {
+    lastSweepAt = now
+    evictExpired(now)
+  }
+  if (buckets.size < MAX_BUCKETS) return true
+
+  // Insertion order, so the entries closest to resetting come first.
+  const target = Math.ceil(MAX_BUCKETS / 10)
+  let evicted = 0
+  for (const [key, bucket] of buckets) {
+    if (bucket.count >= limit) continue // limited: evicting it IS the bypass
+    buckets.delete(key)
+    if (++evicted >= target) break
+  }
+
   return buckets.size < MAX_BUCKETS
 }
 
@@ -66,13 +98,16 @@ export function checkRateLimit(
 
   const existing = buckets.get(key)
   if (!existing || existing.resetAt <= now) {
-    if (!buckets.has(key) && !hasRoomForNewKey(now)) {
-      // Saturated. Refuse the new key rather than evict a live one. New
-      // clients are turned away while this lasts, which is the right way for
-      // a limiter to fail - and a sign you have outgrown an in-process one.
-      console.warn(
-        `[rate-limit] At capacity (${MAX_BUCKETS} keys); refusing new clients.`
-      )
+    if (!buckets.has(key) && !hasRoomForNewKey(now, limit)) {
+      // Every tracked client is actively limited. Refuse rather than reset
+      // one of them. Warn at most once a minute, so this cannot itself turn
+      // a flood into a log flood.
+      if (now - lastCapacityWarningAt > 60_000) {
+        lastCapacityWarningAt = now
+        console.warn(
+          `[rate-limit] At capacity (${MAX_BUCKETS} keys, all limited); refusing new clients. Move to a shared limiter.`
+        )
+      }
       return { ok: false, remaining: 0, resetAt: now + windowMs }
     }
     const resetAt = now + windowMs
@@ -122,6 +157,8 @@ export function clientKeyFromHeaders(headers: Headers, prefix: string): string {
 /** Test seam. */
 export function resetRateLimitsForTests(): void {
   buckets.clear()
+  lastSweepAt = 0
+  lastCapacityWarningAt = 0
 }
 
 /** Test seam: how many keys are currently tracked. */
