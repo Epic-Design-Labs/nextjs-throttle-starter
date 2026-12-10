@@ -1,89 +1,71 @@
 import type { Metadata } from "next"
 import Link from "next/link"
+import { notFound } from "next/navigation"
+import { MarkdownContent } from "@/components/content/markdown-content"
+import { pageRepository } from "@/lib/repositories"
+import { renderTokens } from "@/lib/content/tokens"
+import { siteConfig } from "@/lib/config"
 
-export const metadata: Metadata = {
-  title: "About",
-  description:
-    "Learn about the Next.js Ecommerce Starter template and Epic Design Labs, the team behind it.",
+/**
+ * About renders from `content/pages/about.md`.
+ *
+ * It was a hardcoded component whose prose described the starter and credited
+ * the studio that wrote it, with `epicdesignlabs.com` linked twice in the
+ * body. A fork inherited all of it, so someone else's store told its
+ * customers who built the template and linked away to an agency they had
+ * never used. The prose is content now, and the credit comes from
+ * `siteConfig.attribution`, which one edit removes.
+ */
+const SLUG = "about"
+
+export async function generateMetadata(): Promise<Metadata> {
+  const page = await pageRepository.getBySlug(SLUG)
+  if (!page) notFound()
+
+  return {
+    title: page.title,
+    description: page.excerpt,
+  }
 }
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const page = await pageRepository.getBySlug(SLUG)
+  if (!page) notFound()
+
+  const { attribution } = siteConfig
+
   return (
     <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6 lg:px-8">
-      <h1 className="text-3xl font-bold tracking-tight">About This Starter</h1>
-      <div className="mt-8 space-y-6 text-muted-foreground">
-        <p>
-          The Next.js Ecommerce Starter is a free, open-source template designed
-          to give developers and businesses a production-ready foundation for
-          building modern online stores. It&apos;s built with Next.js, Tailwind CSS,
-          and shadcn/ui — and it&apos;s designed to connect to any checkout or
-          payment system.
-        </p>
-        <p>
-          Whether you&apos;re a developer looking for a clean starting point or a
-          business that needs a custom storefront, this template covers the
-          essentials: product catalog, cart, checkout, search, authentication,
-          wishlist, and more — all built with accessibility, SEO, and
-          performance in mind.
-        </p>
-
-        <h2 className="!mt-12 text-xl font-semibold text-foreground">
-          Built by Epic Design Labs
-        </h2>
-        <p>
-          This starter was created by{" "}
-          <a
-            href="https://epicdesignlabs.com"
-            target="_blank"
-            rel="noopener"
-            className="underline hover:text-foreground"
-          >
-            Epic Design Labs
-          </a>
-          , a design and development studio that helps businesses build
-          high-performing ecommerce experiences. We work with brands of all
-          sizes to design, develop, and optimize online stores that convert.
-        </p>
-
-        <h2 className="!mt-12 text-xl font-semibold text-foreground">
-          What&apos;s Included
-        </h2>
-        <ul className="list-inside list-disc space-y-2">
-          <li>30+ pages with responsive layouts</li>
-          <li>Product catalog with categories, subcategories, and brands</li>
-          <li>Shopping cart with slide-out drawer</li>
-          <li>Pluggable checkout provider (connect any payment system)</li>
-          <li>Search modal with instant results</li>
-          <li>Wishlist and recently viewed products</li>
-          <li>Authentication with protected routes</li>
-          <li>Full SEO setup (metadata, structured data, sitemap)</li>
-          <li>Accessibility compliant (WCAG best practices)</li>
-          <li>Internationalization ready (next-intl with EN/ES)</li>
-          <li>Theme variables for easy rebranding</li>
-        </ul>
-
-        <h2 className="!mt-12 text-xl font-semibold text-foreground">
-          Need a Developer?
-        </h2>
-        <p>
-          This template is free to use, modify, and deploy. If you need help
-          customizing it, integrating a payment provider, or building something
-          more complex, our team is here to help.{" "}
-          <Link href="/contact" className="underline hover:text-foreground">
-            Get in touch
-          </Link>{" "}
-          or visit{" "}
-          <a
-            href="https://epicdesignlabs.com"
-            target="_blank"
-            rel="noopener"
-            className="underline hover:text-foreground"
-          >
-            epicdesignlabs.com
-          </a>
-          .
-        </p>
+      <h1 className="text-3xl font-bold tracking-tight">{page.title}</h1>
+      <div className="mt-8">
+        <MarkdownContent>{renderTokens(page.body)}</MarkdownContent>
       </div>
+
+      {attribution && (
+        <div className="mt-12 border-t pt-8 text-muted-foreground">
+          <h2 className="text-xl font-semibold text-foreground">
+            Built by {attribution.name}
+          </h2>
+          <p className="mt-4">
+            This template is free to use, modify and deploy. If you need help
+            customizing it, integrating a payment provider, or building
+            something more complex,{" "}
+            <Link href="/contact" className="underline hover:text-foreground">
+              get in touch
+            </Link>{" "}
+            or visit{" "}
+            <a
+              href={attribution.url}
+              target="_blank"
+              rel="noopener"
+              className="underline hover:text-foreground"
+            >
+              {attribution.name}
+            </a>
+            .
+          </p>
+        </div>
+      )}
     </div>
   )
 }
