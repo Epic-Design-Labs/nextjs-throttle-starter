@@ -49,11 +49,33 @@ export const checkoutFormSchema = z.object({
 
 // --- Contact ---
 
+/**
+ * No CR or LF. `name` and `subject` are composed into an outbound email, and
+ * `subject` becomes a mail header: a newline in a header value is how an
+ * injected `Bcc:` gets added. The mailer here is deliberately
+ * provider-agnostic, so nothing downstream can be relied on to strip it.
+ */
+const singleLine = (max: number, label: string) =>
+  z
+    .string()
+    .min(1, `${label} is required`)
+    .max(max, `${label} must be ${max} characters or fewer`)
+    .regex(/^[^\r\n]*$/, `${label} cannot contain line breaks`)
+
 export const contactFormSchema = z.object({
-  name: z.string().min(1, "Name is required"),
-  email: z.string().email("Invalid email address"),
-  subject: z.string().min(1, "Subject is required"),
-  message: z.string().min(10, "Message must be at least 10 characters"),
+  name: singleLine(100, "Name"),
+  // The address is also composed into a header, so it is held to the same rule.
+  email: z
+    .string()
+    .email("Invalid email address")
+    .max(254, "Email address is too long")
+    .regex(/^[^\r\n]*$/, "Email address cannot contain line breaks"),
+  subject: singleLine(200, "Subject"),
+  // Line breaks are fine in a body; an unbounded one is not.
+  message: z
+    .string()
+    .min(10, "Message must be at least 10 characters")
+    .max(5000, "Message must be 5000 characters or fewer"),
 })
 
 // --- Newsletter ---

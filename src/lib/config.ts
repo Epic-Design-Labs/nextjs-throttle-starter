@@ -24,9 +24,20 @@ export const siteConfig = {
   url: process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000",
 
   // Contact
+  //
+  // These ship as empty placeholders on purpose. A starter that ships a real
+  // inbox sends a client's preview enquiries to whoever built the starter -
+  // which has happened: demo contact details reached a client preview, linked
+  // from the footer, and were found in prelaunch QA rather than by us.
+  //
+  // The contact form reads the inbox from CONTACT_INBOX first and falls back
+  // to `email` here. With neither set the form says it cannot take messages
+  // instead of pretending to send them.
   contact: {
-    email: "support@epicdesignlabs.com",
-    phone: "",
+    // `as string` so a project filling these in does not fight the literal
+    // type that an empty default would otherwise infer.
+    email: "" as string,
+    phone: "" as string,
     address: {
       street: "",
       suite: "",
@@ -36,11 +47,13 @@ export const siteConfig = {
     },
   },
 
-  // Social links (set to "" to hide)
+  // Social links (set to "" to hide). Empty by default for the same reason
+  // the contact block is: an unedited starter must not point a client's
+  // storefront at someone else's accounts.
   social: {
-    twitter: "https://x.com/epicdesignlabs",
-    instagram: "https://instagram.com/epicdesignlabs",
-    facebook: "https://facebook.com/epicdesignlabs",
+    twitter: "",
+    instagram: "",
+    facebook: "",
     youtube: "",
     tiktok: "",
   },
@@ -72,3 +85,17 @@ export const siteConfig = {
 } as const
 
 export type SiteConfig = typeof siteConfig
+
+/**
+ * The inbox the contact form delivers to, or null if the store has none.
+ *
+ * CONTACT_INBOX wins so a project can point at a real inbox without editing
+ * tracked config. Returns null rather than a placeholder so the caller can
+ * tell the buyer the truth.
+ */
+export function contactInbox(): string | null {
+  const fromEnv = process.env.CONTACT_INBOX?.trim()
+  if (fromEnv) return fromEnv
+  const configured = siteConfig.contact.email.trim()
+  return configured === "" ? null : configured
+}

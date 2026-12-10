@@ -31,6 +31,21 @@ const envSchema = z.object({
     .string()
     .startsWith("pk_")
     .optional(),
+
+  // Mail. Both the key and the verified sender are needed before anything is
+  // sent; with either missing the store has no mailer and the contact form
+  // says so rather than pretending. See src/lib/mail/index.ts.
+  MAIL_API_KEY: z.string().optional(),
+  MAIL_FROM: z.string().email().optional(),
+  MAIL_ENDPOINT: z.string().url().optional(),
+  /** Where contact-form messages are delivered. */
+  CONTACT_INBOX: z.string().email().optional(),
+
+  // How many proxies of your own sit in front of the app. Rate limiting reads
+  // x-forwarded-for from the right, since forged hops land on the left; this
+  // says how much further left to look. 0 (the default) is right for Vercel
+  // and for a single nginx. See src/lib/http/rate-limit.ts.
+  TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).optional(),
 })
 
 export type Env = z.infer<typeof envSchema>
