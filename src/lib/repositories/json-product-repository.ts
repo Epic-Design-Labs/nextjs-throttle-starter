@@ -21,9 +21,14 @@ const brands = ((data as { brands?: Brand[] }).brands ?? []) as Brand[]
 const searchContext = { categories, brands }
 
 function applyFilters(items: Product[], filters?: ProductFilters): Product[] {
-  if (!filters) return items
-
+  // Visibility first, and unconditionally. This used to sit inside the
+  // `if (filters)` branch below, so `list()` with no filters returned draft
+  // and archived products - and "no filters" is what a sitemap or an
+  // enumeration helper naturally passes. Status is not a filter the caller
+  // opts into; it is the rule about what exists publicly at all.
   let result = items.filter((p) => p.status === "active")
+
+  if (!filters) return result
 
   if (filters.category) {
     const category = data.categories.find((c) => c.slug === filters.category)

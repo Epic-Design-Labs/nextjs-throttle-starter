@@ -148,11 +148,17 @@ export default async function HomePage() {
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Link>
             </Button>
-            <Button size="lg" variant="outline" asChild>
-              <Link href="https://epicdesignlabs.com" target="_blank" rel="noopener">
-                Hire a Developer
-              </Link>
-            </Button>
+            {siteConfig.attribution && (
+              <Button size="lg" variant="outline" asChild>
+                <Link
+                  href={siteConfig.attribution.url}
+                  target="_blank"
+                  rel="noopener"
+                >
+                  Hire a Developer
+                </Link>
+              </Button>
+            )}
           </div>
         </div>
       </section>

@@ -32,12 +32,36 @@ This version has breaking changes — APIs, conventions, and file structure may 
   Asking `list()` for a huge `limit` works against the demo JSON and silently
   truncates against a real API, which caps the page size and returns page 1
   with a 200.
+- **The demo catalog carries deliberately awkward rows, on purpose.** One
+  product is `draft`, one is `archived`, and one is active with no price. They
+  are load-bearing fixtures: before them every product was active and priced,
+  so a whole class of visibility bug could not fail a test here - which is how
+  unpublished products briefly became reachable when the product page moved to
+  on-demand rendering. `tests/unit/catalog-fixtures.test.ts` asserts they still
+  exist. Don't "tidy them up".
 - **Taxonomy is prerendered; products render on demand.** `[slug]` ships
   `dynamicParams = true`, so do NOT add a `loading.tsx` to
   `src/app/(store)/[slug]/` - it commits a 200 before the resolver can call
   `notFound()`, turning every unknown URL into a soft-404. Existence is checked
   in `generateMetadata`, which runs before the response commits. See
   `docs/live-pim-dynamicparams.md`.
+- **Policies ship as drafts, and that is the feature.** `content/policies/*.md`
+  all carry `draft: true`, so an untouched starter 404s them, omits the
+  footer's Legal column and leaves them out of the sitemap. Their text has
+  invented shipping rates and a privacy policy no lawyer has read; a fork that
+  launched with it would be publishing terms that are not its own. Don't
+  publish them to make a page look finished. `showDrafts()` in
+  `src/lib/content/visibility.ts` is the single rule - drafts show in
+  `next dev`, hide in production, and `CONTENT_SHOW_DRAFTS` forces either way
+  for a staging or pre-launch preview.
+- **Prose belongs in `content/`, not in a component.** Policies and About are
+  markdown. A page that needs a configured value uses a `{{token}}` from
+  `src/lib/content/tokens.ts` - a closed set, not a template language. An
+  unknown token renders literally on purpose: a policy that silently loses a
+  sentence is the failure nobody notices.
+- **Studio attribution comes from `siteConfig.attribution`.** It used to be
+  `epicdesignlabs.com` hardcoded in five places, which every fork inherited.
+  One edit changes or removes it everywhere.
 - **The adapter template is where visibility bugs live.** The demo repository
   filters on status; a real API does not. Every visibility bug this repo has
   shipped sat in that gap and could not fail a test against the demo data. So

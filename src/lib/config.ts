@@ -23,6 +23,20 @@ export const siteConfig = {
   // URLs
   url: process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000",
 
+  /**
+   * Who built this storefront, shown in the footer and on the About page.
+   *
+   * It used to be `epicdesignlabs.com` hardcoded in five places across the
+   * footer, the home page and About. A fork inherited all five, so a store
+   * that had nothing to do with that studio credited and linked to it on
+   * every page. Set `attribution: null` to remove the credit everywhere, or
+   * change the name and url to your own - one edit, not five.
+   */
+  attribution: {
+    name: "Epic Design Labs",
+    url: "https://epicdesignlabs.com",
+  } as { name: string; url: string } | null,
+
   // Contact
   //
   // These ship as empty placeholders on purpose. A starter that ships a real
