@@ -39,7 +39,11 @@
     "items": "items",
     "item": "item",
     "orders": "orders",
-    "order": "order"
+    "order": "order",
+    "language": "Idioma",
+    "backToTop": "Back to top",
+    "emailPlaceholder": "Enter your email",
+    "newsletterEmailLabel": "Email address for newsletter"
   },
   "nav": {
     "shop": "SHOP",
@@ -79,7 +83,8 @@
     "hassleReturns": "30-day hassle-free returns",
     "secureCheckout": "Secure checkout",
     "decreaseQuantity": "Decrease quantity",
-    "increaseQuantity": "Increase quantity"
+    "increaseQuantity": "Increase quantity",
+    "addToCartAria": "Add to cart"
   },
   "cart": {
     "title": "Cart",
@@ -212,7 +217,9 @@
   "footer": {
     "shopColumn": "Shop",
     "companyColumn": "Company",
-    "legalColumn": "Legal"
+    "legalColumn": "Legal",
+    "allRightsReserved": "All rights reserved.",
+    "designBy": "Design by"
   },
   "brands": {
     "title": "All Brands"

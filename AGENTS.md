@@ -80,6 +80,21 @@ This version has breaking changes — APIs, conventions, and file structure may 
 - **Security headers and CSP live in `src/proxy.ts`** — Next 16's replacement
   for `middleware.ts`. The CSP is composed: a base policy, a preview-only
   fragment, and a `connectorCsp` array that optional modules register into.
+- **Locale lives in the URL, and metadata routes must not.** Routes sit under
+  `src/app/[locale]/`, with `localePrefix: "as-needed"` - English stays at
+  `/shop`, Spanish at `/es/shop`, so a fork's existing URLs don't move. Two
+  traps. First, `src/proxy.ts` composes next-intl's middleware with the CSP
+  and must return ITS response, not a fresh `NextResponse.next()`, or the
+  redirect and locale cookie are discarded and the language never changes.
+  Second, `/sitemap.xml` and `/robots.txt` have to bypass locale negotiation
+  (`src/i18n/not-localized.ts`) - routed like pages they get rewritten to
+  `/en/sitemap.xml`, 404, and the store silently stops being crawlable, with
+  an hreflang header and a cookie attached to make it look healthy. Internal
+  links go through `@/i18n/navigation`, never `next/link`: a plain
+  `<Link href="/shop">` on a Spanish page switches the reader to English and
+  nothing marks it as a bug. `tests/unit/i18n-routing.test.ts` guards all of
+  it.
+
 - **The starter backlog is kept outside this repo.** Findings distilled from
   client builds live in the team's internal notes, not in `docs/` - this
   repository is public, so nothing here may name a client, their domain, their

@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server"
 import type { NextRequest } from "next/server"
+import createIntlMiddleware from "next-intl/middleware"
+import { routing } from "@/i18n/routing"
+import { isLocalized } from "@/i18n/not-localized"
 
 // Next 16 renamed the `middleware` file convention to `proxy` (same runtime,
 // same exports — see node_modules/next/dist/docs/01-app/03-api-reference/
@@ -12,8 +15,8 @@ import type { NextRequest } from "next/server"
  * Buyer accounts run on Throttle storefront auth, whose access token lives in
  * the browser and never reaches the server, so the proxy cannot tell a
  * signed-in buyer from a guest. Account routes gate themselves on what the
- * client knows (see src/app/(store)/account), and the server routes that still
- * hold the secret key never identify a buyer - they work from a cart id or a
+ * client knows (see src/app/[locale]/(store)/account), and the server routes
+ * that still hold the secret key never identify a buyer - they work from a cart id or a
  * webhook signature. Adding a `customerId` parameter to one of them would be
  * forgeable; don't.
  */
@@ -117,10 +120,30 @@ function applySecurityHeaders(response: NextResponse): NextResponse {
   return response
 }
 
-// Security headers only. See the note above on why there is no auth gate.
-export default function proxy(_request: NextRequest) {
-  return applySecurityHeaders(NextResponse.next())
+/**
+ * Locale negotiation, then security headers on whatever comes back.
+ *
+ * Order matters both ways. The intl middleware owns the response - it may be
+ * a redirect to `/es/...`, or a rewrite carrying the locale cookie and the
+ * hreflang `Link` header - so the headers are applied to ITS response rather
+ * than to a fresh `NextResponse.next()`. Building our own response would
+ * discard the redirect and the cookie, and the site would simply never switch
+ * language.
+ *
+ * And the headers have to go on afterwards, not before: a redirect still
+ * needs a CSP, because the browser applies the policy of the response it
+ * actually receives.
+ */
+const intlMiddleware = createIntlMiddleware(routing)
+
+export default function proxy(request: NextRequest) {
+  if (!isLocalized(request.nextUrl.pathname)) {
+    return applySecurityHeaders(NextResponse.next())
+  }
+
+  return applySecurityHeaders(intlMiddleware(request))
 }
+
 
 export const config = {
   matcher: [

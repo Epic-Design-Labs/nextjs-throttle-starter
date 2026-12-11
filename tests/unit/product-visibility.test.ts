@@ -58,7 +58,7 @@ afterEach(() => {
 describe("resolveProduct visibility", () => {
   it("returns an active product", async () => {
     getBySlug.mockResolvedValue(product("active"))
-    const { resolveProduct } = await import("@/app/(store)/[slug]/listing")
+    const { resolveProduct } = await import("@/app/[locale]/(store)/[slug]/listing")
     expect(await resolveProduct("secret-product")).not.toBeNull()
   })
 
@@ -69,20 +69,20 @@ describe("resolveProduct visibility", () => {
       // not, and marks unpriced items "draft" itself. The page must not rely
       // on which repository it was given.
       getBySlug.mockResolvedValue(product(status))
-      const { resolveProduct } = await import("@/app/(store)/[slug]/listing")
+      const { resolveProduct } = await import("@/app/[locale]/(store)/[slug]/listing")
       expect(await resolveProduct("secret-product")).toBeNull()
     }
   )
 
   it("returns null when there is no product at all", async () => {
     getBySlug.mockResolvedValue(null)
-    const { resolveProduct } = await import("@/app/(store)/[slug]/listing")
+    const { resolveProduct } = await import("@/app/[locale]/(store)/[slug]/listing")
     expect(await resolveProduct("nope")).toBeNull()
   })
 
   it("does not reach the product repository for a category slug", async () => {
     categoryGetBySlug.mockResolvedValue({ id: "c1", slug: "electronics" })
-    const { resolveProduct } = await import("@/app/(store)/[slug]/listing")
+    const { resolveProduct } = await import("@/app/[locale]/(store)/[slug]/listing")
     expect(await resolveProduct("electronics")).toBeNull()
     expect(getBySlug).not.toHaveBeenCalled()
   })

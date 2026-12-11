@@ -1,9 +1,9 @@
 "use client"
 
 import { useState, useEffect, useCallback, useRef } from "react"
-import Link from "next/link"
+import { Link } from "@/i18n/navigation"
 import { ProductLink } from "@/components/products/product-link"
-import { useRouter } from "next/navigation"
+import { useRouter } from "@/i18n/navigation"
 import Image from "next/image"
 import { Search, X, ArrowRight } from "lucide-react"
 import { StarRating } from "@/components/products/star-rating"

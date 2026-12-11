@@ -132,8 +132,8 @@ describe("the About page is content, not code", () => {
   it("has no hardcoded studio URL left in the components", async () => {
     const { readFile } = await import("node:fs/promises")
     for (const file of [
-      "src/app/(store)/about/page.tsx",
-      "src/app/(store)/page.tsx",
+      "src/app/[locale]/(store)/about/page.tsx",
+      "src/app/[locale]/(store)/page.tsx",
       "src/components/layout/footer.tsx",
     ]) {
       const source = await readFile(file, "utf8")

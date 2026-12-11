@@ -51,11 +51,11 @@ describe("every JSON-LD block uses it", () => {
   // The fix is only as good as its adoption: one page left on raw
   // JSON.stringify reopens the hole.
   const pages = [
-    "src/app/layout.tsx",
-    "src/app/(store)/[slug]/product-detail-view.tsx",
-    "src/app/(store)/[slug]/category-view.tsx",
-    "src/app/(store)/blog/[slug]/page.tsx",
-    "src/app/(store)/pages/[slug]/page.tsx",
+    "src/app/[locale]/layout.tsx",
+    "src/app/[locale]/(store)/[slug]/product-detail-view.tsx",
+    "src/app/[locale]/(store)/[slug]/category-view.tsx",
+    "src/app/[locale]/(store)/blog/[slug]/page.tsx",
+    "src/app/[locale]/(store)/pages/[slug]/page.tsx",
   ]
 
   for (const page of pages) {
