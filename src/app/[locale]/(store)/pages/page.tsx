@@ -4,18 +4,31 @@ import { Card, CardContent } from "@/components/ui/card"
 import { PageHeader } from "@/components/ui/page-header"
 import { pageRepository } from "@/lib/repositories"
 import { formatDate } from "@/lib/utils"
+import { getTranslations } from "next-intl/server"
 
-export const metadata: Metadata = {
-  title: "Pages",
-  description: "Browse helpful pages and resources.",
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>
+}): Promise<Metadata> {
+  const { locale } = await params
+  // An explicit locale, so this does not read request state and stays
+  // safe for statically generated routes.
+  const t = await getTranslations({ locale })
+
+  return {
+    title: t("pages.title"),
+    description: "Browse helpful pages and resources.",
+  }
 }
 
 export default async function PagesIndex() {
+  const t = await getTranslations()
   const pages = await pageRepository.list()
 
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-16 sm:px-6 lg:px-8">
-      <PageHeader title="Pages" description={`${pages.length} pages`} />
+      <PageHeader title={t("pages.title")} description={`${pages.length} pages`} />
 
       <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {pages.map((page) => (

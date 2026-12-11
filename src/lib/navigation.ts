@@ -1,15 +1,31 @@
 export interface NavItem {
-  name: string
+  /**
+   * A translation key, not display text. These tables are rendered in every
+   * locale, so holding English here puts English in the Spanish footer and
+   * nothing marks it as a bug.
+   */
+  labelKey: string
   href: string
 }
 
 export interface NavSection {
-  label: string
+  labelKey: string
   items: NavItem[]
 }
 
 // Single source of truth for all navigation across desktop header,
 // mobile menu, and anywhere else. Edit this one file to update all menus.
+
+export interface CategoryNavItem {
+  /**
+   * A category name as the catalog spells it. NOT translated: the live nav is
+   * built from the category repository, which returns whatever the backend
+   * holds, so translating the fallback would make the outage path disagree
+   * with the normal one.
+   */
+  name: string
+  href: string
+}
 
 /**
  * OUTAGE FALLBACK ONLY. The shop nav is built from the category repository
@@ -21,7 +37,7 @@ export interface NavSection {
  * navigation 404'd. Keep this short and keep it pointing at routes that exist
  * whatever the catalog is.
  */
-export const fallbackShopLinks: NavItem[] = [
+export const fallbackShopLinks: CategoryNavItem[] = [
   { name: "Electronics", href: "/electronics" },
   { name: "Clothing", href: "/clothing" },
   { name: "Home & Kitchen", href: "/home-kitchen" },
@@ -30,20 +46,20 @@ export const fallbackShopLinks: NavItem[] = [
 ]
 
 export const accountLinks: NavItem[] = [
-  { name: "My Account", href: "/account" },
-  { name: "Wishlist", href: "/wishlist" },
+  { labelKey: "account.title", href: "/account" },
+  { labelKey: "nav.wishlist", href: "/wishlist" },
   // Orders, addresses, saved cards and subscriptions are tabs inside
   // /account now - the account dashboard owns its own routing.
-  { name: "Orders", href: "/account#orders" },
+  { labelKey: "common.orders", href: "/account#orders" },
 ]
 
 export const infoLinks: NavItem[] = [
-  { name: "All Brands", href: "/brands" },
-  { name: "Blog", href: "/blog" },
-  { name: "Pages", href: "/pages" },
-  { name: "About", href: "/about" },
-  { name: "Contact", href: "/contact" },
-  { name: "FAQ", href: "/faq" },
+  { labelKey: "brands.title", href: "/brands" },
+  { labelKey: "blog.title", href: "/blog" },
+  { labelKey: "pages.title", href: "/pages" },
+  { labelKey: "nav.about", href: "/about" },
+  { labelKey: "nav.contact", href: "/contact" },
+  { labelKey: "nav.faq", href: "/faq" },
 ]
 
 /**
@@ -52,6 +68,6 @@ export const infoLinks: NavItem[] = [
  * {@link fallbackShopLinks} behind it.
  */
 export const staticMenuSections: NavSection[] = [
-  { label: "Account", items: accountLinks },
-  { label: "Info", items: infoLinks },
+  { labelKey: "nav.account", items: accountLinks },
+  { labelKey: "nav.info", items: infoLinks },
 ]

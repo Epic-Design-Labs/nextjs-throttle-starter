@@ -36,6 +36,7 @@ import { LOW_STOCK_THRESHOLD } from "@/lib/constants"
 import { breadcrumbJsonLd } from "@/lib/structured-data"
 import type { Product, Brand, Category } from "@/types"
 import { serializeJsonLd } from "@/lib/json-ld"
+import { useTranslations } from "next-intl"
 
 interface ProductDetailViewProps {
   product: Product
@@ -50,6 +51,7 @@ export function ProductDetailView({
   brand,
   categoryAncestors = [],
 }: ProductDetailViewProps) {
+  const t = useTranslations()
   const [selectedVariantId, setSelectedVariantId] = useState(
     product.variants[0]?.id ?? ""
   )
@@ -183,7 +185,7 @@ export function ProductDetailView({
       <Breadcrumb>
         <BreadcrumbList>
           <BreadcrumbItem>
-            <BreadcrumbLink render={<Link href="/shop" />}>Shop</BreadcrumbLink>
+            <BreadcrumbLink render={<Link href="/shop" />}>{t("nav.shop")}</BreadcrumbLink>
           </BreadcrumbItem>
           {categoryAncestors.map((cat, idx) => {
             const isLast = idx === categoryAncestors.length - 1
@@ -310,9 +312,7 @@ export function ProductDetailView({
           )}
 
           {!inStock && (
-            <p className="mt-2 text-sm text-destructive">
-              This item is currently out of stock.
-            </p>
+            <p className="mt-2 text-sm text-destructive">{t("product.outOfStockNotice")}</p>
           )}
 
           <Separator className="my-6" />
@@ -336,9 +336,7 @@ export function ProductDetailView({
       {/* Related products */}
       {relatedProducts.length > 0 && (
         <section className="mt-16">
-          <h2 className="text-xl font-bold tracking-tight">
-            You may also like
-          </h2>
+          <h2 className="text-xl font-bold tracking-tight">{t("product.youMayAlsoLike")}</h2>
           <div className="mt-6">
             <ProductGrid products={relatedProducts} />
           </div>

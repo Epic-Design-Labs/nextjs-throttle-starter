@@ -5,6 +5,7 @@ import { Separator } from "@/components/ui/separator"
 import { siteConfig } from "@/lib/config"
 import { freeShippingOffered } from "@/lib/shipping-offer"
 import { useCartStore } from "@/store/cart"
+import { useTranslations } from "next-intl"
 
 interface CartSummaryProps {
   subtotal: number
@@ -31,6 +32,7 @@ export function CartSummary({
   shipping: shippingProp = null,
   tax: taxProp,
 }: CartSummaryProps) {
+  const t = useTranslations()
   const discount = useCartStore((s) => s.appliedDiscount)
   const discountTotal = useCartStore((s) => s.getDiscountTotal)()
 
@@ -56,14 +58,13 @@ export function CartSummary({
   return (
     <div className="space-y-3">
       <div className="flex justify-between text-sm">
-        <span className="text-muted-foreground">Subtotal</span>
+        <span className="text-muted-foreground">{t("cart.subtotal")}</span>
         <span className="tabular-nums">{formatPrice(subtotal)}</span>
       </div>
 
       {discount && discountTotal > 0 && (
         <div className="flex justify-between text-sm">
-          <span className="text-muted-foreground">
-            Discount <span className="font-mono text-xs">{discount.code}</span>
+          <span className="text-muted-foreground">{t("cart.discount")}<span className="font-mono text-xs">{discount.code}</span>
           </span>
           <span className="tabular-nums text-success">
             −{formatPrice(discountTotal)}
@@ -102,9 +103,7 @@ export function CartSummary({
       </div>
 
       {!quoted && (
-        <p className="text-xs text-muted-foreground">
-          Shipping and tax are calculated at checkout.
-        </p>
+        <p className="text-xs text-muted-foreground">{t("cart.shippingTaxAtCheckout")}</p>
       )}
 
       {/* The free-shipping nudge is an offer claim: it must not appear when the

@@ -18,6 +18,7 @@ import { formatDate } from "@/lib/utils"
 import { PLACEHOLDER_IMAGE } from "@/lib/constants"
 import { siteConfig } from "@/lib/config"
 import { serializeJsonLd } from "@/lib/json-ld"
+import { getTranslations } from "next-intl/server"
 
 interface PostProps {
   params: Promise<{ slug: string }>
@@ -44,21 +45,22 @@ export async function generateMetadata({
     description: post.excerpt,
     alternates: { canonical: `/blog/${post.slug}` },
     openGraph: {
-      title: post.title,
-      description: post.excerpt,
-      type: "article",
-      url: `${siteConfig.url}/blog/${post.slug}`,
-      publishedTime: post.publishedAt,
-      authors: [post.author],
-      tags: post.tags,
-      images: post.coverImage
-        ? [{ url: post.coverImage.url, alt: post.coverImage.alt }]
-        : [],
+    title: post.title,
+    description: post.excerpt,
+    type: "article",
+    url: `${siteConfig.url}/blog/${post.slug}`,
+    publishedTime: post.publishedAt,
+    authors: [post.author],
+    tags: post.tags,
+    images: post.coverImage
+    ? [{ url: post.coverImage.url, alt: post.coverImage.alt }]
+    : [],
     },
   }
 }
 
 export default async function BlogPostPage({ params }: PostProps) {
+  const t = await getTranslations()
   const { slug } = await params
   const post = await blogRepository.getBySlug(slug)
   if (!post) notFound()
@@ -97,7 +99,7 @@ export default async function BlogPostPage({ params }: PostProps) {
       <Breadcrumb>
         <BreadcrumbList>
           <BreadcrumbItem>
-            <BreadcrumbLink render={<Link href="/blog" />}>Blog</BreadcrumbLink>
+            <BreadcrumbLink render={<Link href="/blog" />}>{t("blog.title")}</BreadcrumbLink>
           </BreadcrumbItem>
           <BreadcrumbSeparator />
           <BreadcrumbItem>

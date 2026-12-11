@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/ui/empty-state"
 import { ProductCard } from "@/components/products/product-card"
 import { useWishlistStore } from "@/store/wishlist"
 import type { Product } from "@/types"
+import { useTranslations } from "next-intl"
 
 /**
  * This page deliberately does NOT import the catalog.
@@ -17,6 +18,7 @@ import type { Product } from "@/types"
  * resolves them through the repository and returns only active products.
  */
 export default function WishlistPage() {
+  const t = useTranslations()
   const wishlistItems = useWishlistStore((s) => s.items)
   const removeItem = useWishlistStore((s) => s.removeItem)
 
@@ -70,7 +72,7 @@ export default function WishlistPage() {
   if (!mounted || (products === null && !failed)) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6 lg:px-8">
-        <PageHeader title="Wishlist" />
+        <PageHeader title={t("nav.wishlist")} />
       </div>
     )
   }
@@ -78,10 +80,10 @@ export default function WishlistPage() {
   if (failed) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6 lg:px-8">
-        <PageHeader title="Wishlist" />
+        <PageHeader title={t("nav.wishlist")} />
         <EmptyState
           icon={Heart}
-          title="We couldn't load your wishlist"
+          title={t("wishlist.loadError")}
           description="Something went wrong on our end. Your saved items are safe - please try again."
           actionLabel="Browse Products"
           actionHref="/shop"
@@ -95,10 +97,10 @@ export default function WishlistPage() {
   if (wishlistedProducts.length === 0) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6 lg:px-8">
-        <PageHeader title="Wishlist" />
+        <PageHeader title={t("nav.wishlist")} />
         <EmptyState
           icon={Heart}
-          title="Your wishlist is empty"
+          title={t("wishlist.empty")}
           description="Save products you love to find them easily later."
           actionLabel="Browse Products"
           actionHref="/shop"
@@ -110,7 +112,7 @@ export default function WishlistPage() {
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-16 sm:px-6 lg:px-8">
       <PageHeader
-        title="Wishlist"
+        title={t("nav.wishlist")}
         description={`${wishlistedProducts.length} ${wishlistedProducts.length === 1 ? "item" : "items"}`}
       />
       <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4">

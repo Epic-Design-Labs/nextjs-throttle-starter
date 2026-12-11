@@ -1,12 +1,13 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
+import { setRequestLocale } from "next-intl/server"
 import { MarkdownContent } from "@/components/content/markdown-content"
 import { DraftBadge } from "@/components/content/draft-badge"
 import { policyRepository } from "@/lib/repositories"
 import { renderTokens } from "@/lib/content/tokens"
 
 interface PageProps {
-  params: Promise<{ slug: string }>
+  params: Promise<{ locale: string; slug: string }>
 }
 
 /**
@@ -27,7 +28,12 @@ export async function generateStaticParams() {
 export async function generateMetadata({
   params,
 }: PageProps): Promise<Metadata> {
-  const { slug } = await params
+  const { locale, slug } = await params
+  // Before notFound(), because the 404 UI renders inside the store layout and
+  // that layout reads translations. generateMetadata runs first, so this is
+  // the only place early enough.
+  setRequestLocale(locale)
+
   const policy = await policyRepository.getBySlug(slug)
   if (!policy) notFound()
 
@@ -40,7 +46,17 @@ export async function generateMetadata({
 }
 
 export default async function PolicyPage({ params }: PageProps) {
-  const { slug } = await params
+  const { locale, slug } = await params
+  // Required before anything in this subtree reads a translation.
+  //
+  // Without it the shared store layout's getTranslations() falls back to
+  // reading request state, which is not available while this route is being
+  // statically generated - and because every policy ships as a draft, this
+  // route generates with ZERO params, so every request took that path. The
+  // result was a 500 where the starter is supposed to answer 404, and the
+  // only sign was a DYNAMIC_SERVER_USAGE digest in the server log.
+  setRequestLocale(locale)
+
   const policy = await policyRepository.getBySlug(slug)
   if (!policy) notFound()
 

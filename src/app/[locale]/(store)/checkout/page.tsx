@@ -25,6 +25,7 @@ import { toast } from "sonner"
 import type { CheckoutSession } from "@/types"
 import { US_STATES } from "@/lib/us-states"
 import { useAddresses, useCustomer } from "@/hooks/use-throttle-account"
+import { useTranslations } from "next-intl"
 
 const CHECKOUT_BASE_URL =
   process.env.NEXT_PUBLIC_THROTTLE_CHECKOUT_URL ?? "https://checkout.usethrottle.dev"
@@ -73,6 +74,7 @@ interface ShippingTaxQuote {
 }
 
 export default function CheckoutPage() {
+  const t = useTranslations()
   const router = useRouter()
   const items = useCartStore((s) => s.items)
   const throttleCartId = useCartStore((s) => s.throttleCartId)
@@ -278,7 +280,7 @@ export default function CheckoutPage() {
   if (!mounted) {
     return (
       <div className="mx-auto max-w-5xl px-4 py-16 sm:px-6 lg:px-8">
-        <h1 className="text-3xl font-bold tracking-tight">Checkout</h1>
+        <h1 className="text-3xl font-bold tracking-tight">{t("common.checkout")}</h1>
       </div>
     )
   }
@@ -286,13 +288,13 @@ export default function CheckoutPage() {
   if (items.length === 0 && !session) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6 lg:px-8">
-        <h1 className="text-3xl font-bold tracking-tight">Checkout</h1>
+        <h1 className="text-3xl font-bold tracking-tight">{t("common.checkout")}</h1>
         <div className="mt-16 text-center">
           <p className="text-muted-foreground">
             Your cart is empty. Add some products before checking out.
           </p>
           <Button className="mt-8" asChild>
-            <Link href="/shop">Continue Shopping</Link>
+            <Link href="/shop">{t("common.continueShopping")}</Link>
           </Button>
         </div>
       </div>
@@ -391,14 +393,12 @@ export default function CheckoutPage() {
   if (session) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:px-8">
-        <h1 className="text-3xl font-bold tracking-tight">Checkout</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Enter your payment details to complete your order.
-        </p>
+        <h1 className="text-3xl font-bold tracking-tight">{t("common.checkout")}</h1>
+        <p className="mt-2 text-sm text-muted-foreground">{t("checkout.paymentDetails")}</p>
 
         <Card className="mt-8">
           <CardHeader>
-            <CardTitle className="text-lg">Payment</CardTitle>
+            <CardTitle className="text-lg">{t("checkout.payment")}</CardTitle>
           </CardHeader>
           <CardContent>
             <ThrottlePaymentEmbed
@@ -439,17 +439,17 @@ export default function CheckoutPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
-      <h1 className="text-3xl font-bold tracking-tight">Checkout</h1>
+      <h1 className="text-3xl font-bold tracking-tight">{t("common.checkout")}</h1>
 
       <form onSubmit={handleSubmit} className="mt-8 grid gap-8 lg:grid-cols-5">
         <div className="space-y-8 lg:col-span-3">
           <Card>
             <CardHeader>
-              <CardTitle className="text-lg">Contact Information</CardTitle>
+              <CardTitle className="text-lg">{t("checkout.contactInfo")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
+                <Label htmlFor="email">{t("auth.email")}</Label>
                 <Input
                   id="email"
                   name="email"
@@ -465,21 +465,21 @@ export default function CheckoutPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-lg">Shipping Address</CardTitle>
+              <CardTitle className="text-lg">{t("checkout.shippingAddress")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="firstName">First name</Label>
+                  <Label htmlFor="firstName">{t("auth.firstName")}</Label>
                   <Input id="firstName" name="firstName" value={form.firstName} onChange={handleChange} required />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="lastName">Last name</Label>
+                  <Label htmlFor="lastName">{t("auth.lastName")}</Label>
                   <Input id="lastName" name="lastName" value={form.lastName} onChange={handleChange} required />
                 </div>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="line1">Address</Label>
+                <Label htmlFor="line1">{t("account.address")}</Label>
                 <Input id="line1" name="line1" value={form.line1} onChange={handleChange} required />
               </div>
               <div className="space-y-2">
@@ -488,11 +488,11 @@ export default function CheckoutPage() {
               </div>
               <div className="grid grid-cols-3 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="city">City</Label>
+                  <Label htmlFor="city">{t("account.city")}</Label>
                   <Input id="city" name="city" value={form.city} onChange={handleChange} required />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="state">State</Label>
+                  <Label htmlFor="state">{t("account.state")}</Label>
                   {/* A picker for US addresses, free text for everywhere else.
                       A hardcoded US list on an international form is a buyer
                       who cannot enter their own address. */}
@@ -506,8 +506,8 @@ export default function CheckoutPage() {
                       }
                       required
                     >
-                      <SelectTrigger id="state" aria-label="State">
-                        <SelectValue placeholder="Select a state" />
+                      <SelectTrigger id="state" aria-label={t("account.state")}>
+                        <SelectValue placeholder={t("checkout.selectState")} />
                       </SelectTrigger>
                       <SelectContent>
                         {US_STATES.map((state) => (
@@ -522,7 +522,7 @@ export default function CheckoutPage() {
                   )}
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="postalCode">ZIP code</Label>
+                  <Label htmlFor="postalCode">{t("account.zipCode")}</Label>
                   <Input id="postalCode" name="postalCode" value={form.postalCode} onChange={handleChange} required />
                 </div>
               </div>
@@ -531,13 +531,11 @@ export default function CheckoutPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-lg">Shipping method</CardTitle>
+              <CardTitle className="text-lg">{t("checkout.shippingMethod")}</CardTitle>
             </CardHeader>
             <CardContent>
               {!quote && !calcing && (
-                <p className="text-sm text-muted-foreground">
-                  Fill in your address above to see shipping options.
-                </p>
+                <p className="text-sm text-muted-foreground">{t("checkout.fillAddress")}</p>
               )}
               {calcing && !quote && (
                 <div className="space-y-2" aria-busy="true" aria-live="polite">
@@ -624,7 +622,7 @@ export default function CheckoutPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-lg">Payment</CardTitle>
+              <CardTitle className="text-lg">{t("checkout.payment")}</CardTitle>
             </CardHeader>
             <CardContent>
               <p className="text-sm text-muted-foreground">
@@ -638,7 +636,7 @@ export default function CheckoutPage() {
         <div className="lg:col-span-2">
           <Card className="sticky top-24">
             <CardHeader>
-              <CardTitle className="text-lg">Order Summary</CardTitle>
+              <CardTitle className="text-lg">{t("checkout.orderSummary")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               {items.map((item) => (
@@ -665,9 +663,7 @@ export default function CheckoutPage() {
                 {submitting ? "Creating session..." : "Continue to Payment"}
               </Button>
               {needsShippingChoice && (
-                <p className="text-center text-xs text-muted-foreground">
-                  Select a shipping method to continue.
-                </p>
+                <p className="text-center text-xs text-muted-foreground">{t("checkout.selectShipping")}</p>
               )}
             </CardContent>
           </Card>

@@ -9,6 +9,7 @@ import { Separator } from "@/components/ui/separator"
 import { CheckCircle } from "lucide-react"
 import { formatPrice, formatDate } from "@/lib/utils"
 import { useAuth, useOrder } from "@/hooks/use-throttle-account"
+import { useTranslations } from "next-intl"
 
 export default function CheckoutSuccessPage() {
   return (
@@ -19,6 +20,7 @@ export default function CheckoutSuccessPage() {
 }
 
 function CheckoutSuccessContent() {
+  const t = useTranslations()
   const searchParams = useSearchParams()
   const orderId = searchParams.get("order_id")
 
@@ -40,9 +42,7 @@ function CheckoutSuccessContent() {
     <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6 lg:px-8">
       <div className="flex flex-col items-center text-center">
         <CheckCircle className="h-16 w-16 text-success" />
-        <h1 className="mt-6 text-3xl font-bold tracking-tight">
-          Thank you for your order!
-        </h1>
+        <h1 className="mt-6 text-3xl font-bold tracking-tight">{t("checkout.thankYou")}</h1>
         <p className="mt-4 text-muted-foreground">
           Your order has been confirmed. We&apos;ll send you an email with
           tracking details once it ships.
@@ -60,7 +60,7 @@ function CheckoutSuccessContent() {
           <Card className="mt-8 w-full text-left">
             <CardContent className="space-y-2 pt-6">
               <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Order reference</span>
+                <span className="text-muted-foreground">{t("checkout.orderReference")}</span>
                 <span className="font-mono text-xs">{orderId}</span>
               </div>
               <p className="text-sm text-muted-foreground">
@@ -75,11 +75,11 @@ function CheckoutSuccessContent() {
           <Card className="mt-8 w-full text-left">
             <CardContent className="pt-6 space-y-4">
               <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Order number</span>
+                <span className="text-muted-foreground">{t("checkout.orderNumber")}</span>
                 <span className="font-medium">{order.orderNumber}</span>
               </div>
               <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Date</span>
+                <span className="text-muted-foreground">{t("checkout.date")}</span>
                 <span>{formatDate(order.createdAt)}</span>
               </div>
               <Separator />
@@ -93,11 +93,11 @@ function CheckoutSuccessContent() {
               ))}
               <Separator />
               <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Subtotal</span>
+                <span className="text-muted-foreground">{t("cart.subtotal")}</span>
                 <span>{formatPrice(order.subtotal)}</span>
               </div>
               <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Shipping</span>
+                <span className="text-muted-foreground">{t("cart.shipping")}</span>
                 <span>
                   {order.shippingTotal === 0
                     ? "Free"
@@ -105,12 +105,12 @@ function CheckoutSuccessContent() {
                 </span>
               </div>
               <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Tax</span>
+                <span className="text-muted-foreground">{t("checkout.tax")}</span>
                 <span>{formatPrice(order.taxTotal)}</span>
               </div>
               <Separator />
               <div className="flex justify-between font-medium">
-                <span>Total</span>
+                <span>{t("cart.total")}</span>
                 <span>{formatPrice(order.total)}</span>
               </div>
             </CardContent>
@@ -122,7 +122,7 @@ function CheckoutSuccessContent() {
             <Link href="/account">{isAuthenticated ? "View Orders" : "Sign In"}</Link>
           </Button>
           <Button variant="outline" asChild>
-            <Link href="/shop">Continue Shopping</Link>
+            <Link href="/shop">{t("common.continueShopping")}</Link>
           </Button>
         </div>
       </div>

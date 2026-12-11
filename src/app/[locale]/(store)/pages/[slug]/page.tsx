@@ -15,6 +15,7 @@ import { pageRepository } from "@/lib/repositories"
 import { formatDate } from "@/lib/utils"
 import { siteConfig } from "@/lib/config"
 import { serializeJsonLd } from "@/lib/json-ld"
+import { getTranslations } from "next-intl/server"
 
 interface PageProps {
   params: Promise<{ slug: string }>
@@ -37,15 +38,16 @@ export async function generateMetadata({
     description: page.excerpt ?? page.title,
     alternates: { canonical: `/pages/${page.slug}` },
     openGraph: {
-      title: page.title,
-      description: page.excerpt ?? page.title,
-      type: "article",
-      url: `${siteConfig.url}/pages/${page.slug}`,
+    title: page.title,
+    description: page.excerpt ?? page.title,
+    type: "article",
+    url: `${siteConfig.url}/pages/${page.slug}`,
     },
   }
 }
 
 export default async function CmsPageDetail({ params }: PageProps) {
+  const t = await getTranslations()
   const { slug } = await params
   const page = await pageRepository.getBySlug(slug)
   if (!page) notFound()
@@ -67,7 +69,7 @@ export default async function CmsPageDetail({ params }: PageProps) {
       <Breadcrumb>
         <BreadcrumbList>
           <BreadcrumbItem>
-            <BreadcrumbLink render={<Link href="/pages" />}>Pages</BreadcrumbLink>
+            <BreadcrumbLink render={<Link href="/pages" />}>{t("pages.title")}</BreadcrumbLink>
           </BreadcrumbItem>
           <BreadcrumbSeparator />
           <BreadcrumbItem>

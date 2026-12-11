@@ -11,10 +11,12 @@ import { Mail, Globe } from "lucide-react"
 import { toast } from "sonner"
 import { contactFormSchema } from "@/lib/validators"
 import { siteConfig } from "@/lib/config"
+import { useTranslations } from "next-intl"
 
 const EMPTY = { name: "", email: "", subject: "", message: "" }
 
 export default function ContactPage() {
+  const t = useTranslations()
   const [loading, setLoading] = useState(false)
   const [form, setForm] = useState(EMPTY)
   // Honeypot. Hidden from buyers and from screen readers; bots fill it in.
@@ -69,7 +71,7 @@ export default function ContactPage() {
   return (
     <div className="mx-auto max-w-5xl px-4 py-16 sm:px-6 lg:px-8">
       <PageHeader
-        title="Contact Us"
+        title={t("contact.title")}
         description="Have a question about an order, a product, or anything else? Send us a message and we'll get back to you."
       />
 
@@ -82,9 +84,7 @@ export default function ContactPage() {
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="flex items-center gap-2 text-sm">
-                  <Mail className="h-4 w-4" />
-                  Email
-                </CardTitle>
+                  <Mail className="h-4 w-4" />{t("auth.email")}</CardTitle>
               </CardHeader>
               <CardContent>
                 <a
@@ -100,9 +100,7 @@ export default function ContactPage() {
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="flex items-center gap-2 text-sm">
-                  <Globe className="h-4 w-4" />
-                  Phone
-                </CardTitle>
+                  <Globe className="h-4 w-4" />{t("contact.phone")}</CardTitle>
               </CardHeader>
               <CardContent>
                 <a
@@ -117,9 +115,7 @@ export default function ContactPage() {
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2 text-sm">
-                <Globe className="h-4 w-4" />
-                Website
-              </CardTitle>
+                <Globe className="h-4 w-4" />{t("contact.website")}</CardTitle>
             </CardHeader>
             <CardContent>
               <a
@@ -138,11 +134,11 @@ export default function ContactPage() {
             <form onSubmit={handleSubmit} className="space-y-6">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <Label htmlFor="name">Name</Label>
+                  <Label htmlFor="name">{t("contact.name")}</Label>
                   <Input
                     id="name"
                     name="name"
-                    placeholder="Your name"
+                    placeholder={t("contact.yourName")}
                     value={form.name}
                     onChange={handleChange}
                     required
@@ -150,12 +146,12 @@ export default function ContactPage() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="email">Email</Label>
+                  <Label htmlFor="email">{t("auth.email")}</Label>
                   <Input
                     id="email"
                     name="email"
                     type="email"
-                    placeholder="you@example.com"
+                    placeholder={t("contact.emailPlaceholder")}
                     value={form.email}
                     onChange={handleChange}
                     required
@@ -164,11 +160,11 @@ export default function ContactPage() {
                 </div>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="subject">Subject</Label>
+                <Label htmlFor="subject">{t("contact.subject")}</Label>
                 <Input
                   id="subject"
                   name="subject"
-                  placeholder="What can we help with?"
+                  placeholder={t("contact.whatCanWeHelp")}
                   value={form.subject}
                   onChange={handleChange}
                   required
@@ -176,11 +172,11 @@ export default function ContactPage() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="message">Message</Label>
+                <Label htmlFor="message">{t("contact.message")}</Label>
                 <Textarea
                   id="message"
                   name="message"
-                  placeholder="How can we help?"
+                  placeholder={t("contact.subjectPlaceholder")}
                   rows={5}
                   value={form.message}
                   onChange={handleChange}
@@ -191,7 +187,7 @@ export default function ContactPage() {
 
               {/* Honeypot: off-screen, not announced, never tab-focusable. */}
               <div aria-hidden="true" className="sr-only">
-                <Label htmlFor="company">Company</Label>
+                <Label htmlFor="company">{t("footer.companyColumn")}</Label>
                 <Input
                   id="company"
                   name="company"
@@ -203,7 +199,7 @@ export default function ContactPage() {
               </div>
 
               <Button type="submit" className="w-full sm:w-auto" disabled={loading}>
-                {loading ? "Sending..." : "Send Message"}
+                {loading ? t("contact.sending") : t("contact.send")}
               </Button>
             </form>
           </CardContent>

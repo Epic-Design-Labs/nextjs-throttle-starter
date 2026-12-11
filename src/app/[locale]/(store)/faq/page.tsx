@@ -1,5 +1,7 @@
 import type { Metadata } from "next"
 import { Link } from "@/i18n/navigation"
+import { useTranslations } from "next-intl"
+import { getTranslations } from "next-intl/server"
 import {
   Accordion,
   AccordionContent,
@@ -7,9 +9,20 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion"
 
-export const metadata: Metadata = {
-  title: "FAQ",
-  description: "Frequently asked questions about orders, shipping, returns, and more.",
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>
+}): Promise<Metadata> {
+  const { locale } = await params
+  // An explicit locale, so this does not read request state and stays
+  // safe for statically generated routes.
+  const t = await getTranslations({ locale })
+
+  return {
+    title: t("nav.faq"),
+    description: "Frequently asked questions about orders, shipping, returns, and more.",
+  }
 }
 
 const faqs = [
@@ -56,11 +69,10 @@ const faqs = [
 ]
 
 export default function FAQPage() {
+  const t = useTranslations()
   return (
     <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6 lg:px-8">
-      <h1 className="text-3xl font-bold tracking-tight">
-        Frequently Asked Questions
-      </h1>
+      <h1 className="text-3xl font-bold tracking-tight">{t("contact.faqTitle")}</h1>
       <p className="mt-4 text-muted-foreground">
         Find answers to common questions about our products, shipping, and
         policies.
@@ -80,7 +92,7 @@ export default function FAQPage() {
       </Accordion>
 
       <div className="mt-12 rounded-lg border bg-neutral-50 p-6 text-center">
-        <h2 className="text-lg font-semibold">Still have questions?</h2>
+        <h2 className="text-lg font-semibold">{t("contact.stillHaveQuestions")}</h2>
         <p className="mt-2 text-sm text-muted-foreground">
           Can&apos;t find what you&apos;re looking for? Our support team is
           happy to help.
@@ -88,9 +100,7 @@ export default function FAQPage() {
         <Link
           href="/contact"
           className="mt-4 inline-block text-sm font-medium underline hover:text-foreground"
-        >
-          Contact Support
-        </Link>
+        >{t("contact.contactSupport")}</Link>
       </div>
     </div>
   )

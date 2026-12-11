@@ -36,9 +36,25 @@ export function Header({ categories = [] }: HeaderProps) {
       ? topLevelCategories.map((c) => ({ name: c.name, href: `/${c.slug}` }))
       : fallbackShopLinks
 
-  const menuSections = [{ label: "Shop", items: shopNav }, ...staticMenuSections]
   const t = useTranslations("nav")
   const tCommon = useTranslations("common")
+  const tAll = useTranslations()
+
+  /**
+   * One shape for the menu, whatever the item came from.
+   *
+   * Category names come from the catalog and are shown as the backend spells
+   * them; the static sections carry translation keys. Resolving both to
+   * `label` here is what keeps "All Brands" out of the Spanish menu without
+   * translating a category name that has no translation.
+   */
+  const menuSections = [
+    { label: t("shop"), items: shopNav.map((i) => ({ label: i.name, href: i.href })) },
+    ...staticMenuSections.map((section) => ({
+      label: tAll(section.labelKey),
+      items: section.items.map((i) => ({ label: tAll(i.labelKey), href: i.href })),
+    })),
+  ]
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null)
@@ -100,23 +116,23 @@ export function Header({ categories = [] }: HeaderProps) {
                       ? allCategories.filter((c) => c.parentId === parentCat.id)
                       : []
                     const hasSubcats = subcats.length > 0
-                    const isExpanded = expandedCategory === item.name
+                    const isExpanded = expandedCategory === item.label
 
                     return (
-                      <div key={item.name}>
+                      <div key={item.label}>
                         <div className="flex items-center">
                           <Link
                             href={item.href}
                             className="flex-1 py-2.5 text-sm font-medium text-foreground transition-colors hover:text-foreground/70"
                             onClick={() => setMobileMenuOpen(false)}
                           >
-                            {item.name}
+                            {item.label}
                           </Link>
                           {hasSubcats && (
                             <button
-                              onClick={() => setExpandedCategory(isExpanded ? null : item.name)}
+                              onClick={() => setExpandedCategory(isExpanded ? null : item.label)}
                               className="p-2 text-muted-foreground hover:text-foreground"
-                              aria-label={`${isExpanded ? "Collapse" : "Expand"} ${item.name}`}
+                              aria-label={`${isExpanded ? tCommon("collapse") : tCommon("expand")} ${item.label}`}
                               aria-expanded={isExpanded}
                             >
                               <ChevronDown className={cn("h-4 w-4 transition-transform", isExpanded && "rotate-180")} />

@@ -14,8 +14,10 @@ import { Separator } from "@/components/ui/separator"
 import { CartItem } from "./cart-item"
 import { useCartStore } from "@/store/cart"
 import { formatPrice } from "@/lib/utils"
+import { useTranslations } from "next-intl"
 
 export function CartDrawer() {
+  const t = useTranslations()
   const items = useCartStore((s) => s.items)
   const isOpen = useCartStore((s) => s.isOpen)
   const closeCart = useCartStore((s) => s.closeCart)
@@ -37,7 +39,7 @@ export function CartDrawer() {
             <button
               onClick={closeCart}
               className="hidden rounded-md p-1 text-muted-foreground hover:text-foreground sm:block sm:ml-auto"
-              aria-label="Close cart"
+              aria-label={t("cart.closeCart")}
             >
               <X className="h-5 w-5" />
             </button>
@@ -50,12 +52,10 @@ export function CartDrawer() {
         {items.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center text-center">
             <ShoppingBag className="h-12 w-12 text-muted-foreground/50" />
-            <p className="mt-4 text-sm font-medium">Your cart is empty</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Add items to get started
-            </p>
+            <p className="mt-4 text-sm font-medium">{t("cart.empty")}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{t("cart.addItems")}</p>
             <Button className="mt-6" onClick={closeCart} asChild>
-              <Link href="/shop">Continue Shopping</Link>
+              <Link href="/shop">{t("common.continueShopping")}</Link>
             </Button>
           </div>
         ) : (
@@ -71,21 +71,17 @@ export function CartDrawer() {
             <SheetFooter className="!mt-0 shrink-0 border-t !px-4 !pt-4 !pb-8">
               <div className="w-full space-y-3">
                 <div className="flex justify-between text-sm font-medium">
-                  <span>Subtotal</span>
+                  <span>{t("cart.subtotal")}</span>
                   <span>{formatPrice(subtotal)}</span>
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  Shipping and taxes calculated at checkout.
-                </p>
+                <p className="text-xs text-muted-foreground">{t("cart.shippingNote")}</p>
                 <Button className="w-full" size="lg" asChild onClick={closeCart}>
-                  <Link href="/checkout">Checkout</Link>
+                  <Link href="/checkout">{t("common.checkout")}</Link>
                 </Button>
                 <button
                   className="mb-4 w-full py-2 text-center text-sm text-muted-foreground underline hover:text-foreground sm:mb-0 sm:hidden"
                   onClick={closeCart}
-                >
-                  Continue Shopping
-                </button>
+                >{t("common.continueShopping")}</button>
               </div>
             </SheetFooter>
           </>

@@ -45,19 +45,20 @@ function IconTikTok({ className }: { className?: string }) {
   )
 }
 
+/** Labels are translation keys. English here is English in every language. */
 const footerLinks = {
   shop: [
-    { name: "All Products", href: "/shop" },
-    { name: "All Brands", href: "/brands" },
-    { name: "New Arrivals", href: "/shop?sort=newest" },
-    { name: "Sale", href: "/shop?sale=true" },
+    { labelKey: "shop.allProducts", href: "/shop" },
+    { labelKey: "brands.title", href: "/brands" },
+    { labelKey: "nav.newArrivals", href: "/shop?sort=newest" },
+    { labelKey: "common.sale", href: "/shop?sale=true" },
   ],
   company: [
-    { name: "About", href: "/about" },
-    { name: "Blog", href: "/blog" },
-    { name: "Contact", href: "/contact" },
-    { name: "FAQ", href: "/faq" },
-    { name: "Sitemap", href: "/sitemap" },
+    { labelKey: "nav.about", href: "/about" },
+    { labelKey: "blog.title", href: "/blog" },
+    { labelKey: "nav.contact", href: "/contact" },
+    { labelKey: "nav.faq", href: "/faq" },
+    { labelKey: "pages.sitemap", href: "/sitemap" },
   ],
 }
 
@@ -118,12 +119,12 @@ export async function Footer() {
             <h3 className="text-sm font-semibold">{t("footer.shopColumn")}</h3>
             <ul className="mt-4 space-y-2">
               {footerLinks.shop.map((link) => (
-                <li key={link.name}>
+                <li key={t(link.labelKey)}>
                   <Link
                     href={link.href}
                     className="text-sm text-muted-foreground transition-colors hover:text-foreground"
                   >
-                    {link.name}
+                    {t(link.labelKey)}
                   </Link>
                 </li>
               ))}
@@ -135,12 +136,12 @@ export async function Footer() {
             <h3 className="text-sm font-semibold">{t("footer.companyColumn")}</h3>
             <ul className="mt-4 space-y-2">
               {footerLinks.company.map((link) => (
-                <li key={link.name}>
+                <li key={t(link.labelKey)}>
                   <Link
                     href={link.href}
                     className="text-sm text-muted-foreground transition-colors hover:text-foreground"
                   >
-                    {link.name}
+                    {t(link.labelKey)}
                   </Link>
                 </li>
               ))}

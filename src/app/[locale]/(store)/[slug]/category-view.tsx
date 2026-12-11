@@ -13,6 +13,7 @@ import { Pagination } from "@/components/products/pagination"
 import { listingHref } from "./listing-href"
 import type { Category, Product, PaginationMeta } from "@/types"
 import { serializeJsonLd } from "@/lib/json-ld"
+import { useTranslations } from "next-intl"
 
 interface CategoryViewProps {
   category: Category
@@ -41,6 +42,7 @@ export function CategoryView({
   subcategories = [],
   ancestors = [],
 }: CategoryViewProps) {
+  const t = useTranslations()
   // Full ancestor trail for breadcrumbs — e.g. Shop > Electronics > Headphones
   const trail = [
     { name: "Shop", href: "/shop" },
@@ -59,7 +61,7 @@ export function CategoryView({
       <Breadcrumb>
         <BreadcrumbList>
           <BreadcrumbItem>
-            <BreadcrumbLink render={<Link href="/shop" />}>Shop</BreadcrumbLink>
+            <BreadcrumbLink render={<Link href="/shop" />}>{t("nav.shop")}</BreadcrumbLink>
           </BreadcrumbItem>
           {ancestors.map((cat, idx) => {
             const isLast = idx === ancestors.length - 1
