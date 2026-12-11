@@ -5,8 +5,10 @@ import { X } from "lucide-react"
 import { siteConfig } from "@/lib/config"
 import { formatPrice } from "@/lib/utils"
 import { freeShippingOffered } from "@/lib/shipping-offer"
+import { useTranslations } from "next-intl"
 
 export function AnnouncementBar() {
+  const t = useTranslations()
   const [dismissed, setDismissed] = useState(false)
   const [mounted, setMounted] = useState(false)
 
@@ -40,7 +42,7 @@ export function AnnouncementBar() {
       <button
         onClick={handleDismiss}
         className="absolute right-3 top-1/2 -translate-y-1/2 rounded-sm p-1 text-background/60 hover:text-background"
-        aria-label="Dismiss announcement"
+        aria-label={t("common.dismissAnnouncement")}
       >
         <X className="h-3.5 w-3.5" />
       </button>

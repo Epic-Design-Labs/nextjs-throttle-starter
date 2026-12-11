@@ -7,6 +7,7 @@ import { blogRepository } from "@/lib/repositories"
 import { formatDate } from "@/lib/utils"
 import { PLACEHOLDER_IMAGE } from "@/lib/constants"
 import { siteConfig } from "@/lib/config"
+import { getTranslations } from "next-intl/server"
 
 interface BlogIndexProps {
   searchParams: Promise<{ page?: string }>
@@ -22,12 +23,13 @@ export async function generateMetadata({
   return {
     title: "Blog",
     description:
-      "Guides, stories, and notes from the team — sustainability, product care, and behind the scenes.",
+    "Guides, stories, and notes from the team — sustainability, product care, and behind the scenes.",
     alternates: { canonical },
   }
 }
 
 export default async function BlogIndex({ searchParams }: BlogIndexProps) {
+  const t = await getTranslations()
   const params = await searchParams
   const page = Number(params.page) || 1
 
@@ -39,7 +41,7 @@ export default async function BlogIndex({ searchParams }: BlogIndexProps) {
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-16 sm:px-6 lg:px-8">
       <PageHeader
-        title="Blog"
+        title={t("blog.title")}
         description={`${pagination.total} ${pagination.total === 1 ? "post" : "posts"}`}
       />
 

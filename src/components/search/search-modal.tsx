@@ -10,6 +10,7 @@ import { StarRating } from "@/components/products/star-rating"
 import { formatVariantPrice } from "@/lib/pricing"
 import { PLACEHOLDER_IMAGE } from "@/lib/constants"
 import type { ProductImage } from "@/types"
+import { useTranslations } from "next-intl"
 
 /**
  * Results come from /api/search, which runs the same ranked search as /search
@@ -46,6 +47,7 @@ interface SearchModalProps {
 }
 
 export function SearchModal({ isOpen, onClose }: SearchModalProps) {
+  const t = useTranslations()
   const [query, setQuery] = useState("")
   const [results, setResults] = useState<QuickResult[]>([])
   const [correctedQuery, setCorrectedQuery] = useState<string | null>(null)
@@ -148,7 +150,7 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
       />
 
       {/* Modal */}
-      <div ref={modalRef} className="relative mx-auto mt-[10vh] w-full max-w-2xl px-4" role="dialog" aria-modal="true" aria-label="Search products">
+      <div ref={modalRef} className="relative mx-auto mt-[10vh] w-full max-w-2xl px-4" role="dialog" aria-modal="true" aria-label={t("nav.searchProducts")}>
         <div className="overflow-hidden rounded-xl bg-white shadow-2xl">
           {/* Input */}
           <div className="flex items-center border-b px-4">
@@ -170,15 +172,15 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
                 handleClose()
                 router.push(`/search?q=${encodeURIComponent(trimmed)}`)
               }}
-              placeholder="Search products..."
-              aria-label="Search products"
+              placeholder={t("search.placeholder")}
+              aria-label={t("nav.searchProducts")}
               className="flex-1 border-0 bg-transparent px-4 py-4 text-lg outline-none placeholder:text-muted-foreground/60"
             />
             {hasQuery ? (
               <button
                 onClick={() => setQuery("")}
                 className="rounded-md p-1 text-muted-foreground hover:text-foreground"
-                aria-label="Clear search"
+                aria-label={t("common.clearSearch")}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -233,9 +235,7 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
                   href={`/search?q=${encodeURIComponent(query)}`}
                   onClick={handleClose}
                   className="mt-1 flex items-center justify-center gap-2 rounded-lg p-3 text-sm text-muted-foreground transition-colors hover:bg-neutral-50 hover:text-foreground"
-                >
-                  View all results
-                  <ArrowRight className="h-3 w-3" />
+                >{t("search.viewAllResults")}<ArrowRight className="h-3 w-3" />
                 </Link>
               </div>
             )}
@@ -252,9 +252,7 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
 
             {!hasQuery && (
               <div className="p-4">
-                <p className="mb-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                  Popular Searches
-                </p>
+                <p className="mb-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">{t("search.popularSearches")}</p>
                 <div className="flex flex-wrap gap-2">
                   {popularSearches.map((term) => (
                     <button

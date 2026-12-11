@@ -3,12 +3,13 @@
 import { useSearchParams } from "next/navigation"
 import { useRouter } from "@/i18n/navigation"
 import { ChevronDown } from "lucide-react"
+import { useTranslations } from "next-intl"
 
 const sortOptions = [
-  { value: "newest", label: "Newest" },
-  { value: "price-asc", label: "Price: Low to High" },
-  { value: "price-desc", label: "Price: High to Low" },
-  { value: "name", label: "Name: A-Z" },
+  { value: "newest", labelKey: "shop.sortNewest" },
+  { value: "price-asc", labelKey: "shop.sortPriceAsc" },
+  { value: "price-desc", labelKey: "shop.sortPriceDesc" },
+  { value: "name", labelKey: "shop.sortName" },
 ]
 
 interface SortDropdownProps {
@@ -16,6 +17,7 @@ interface SortDropdownProps {
 }
 
 export function SortDropdown({ currentSort }: SortDropdownProps) {
+  const t = useTranslations()
   const router = useRouter()
   const searchParams = useSearchParams()
 
@@ -37,12 +39,12 @@ export function SortDropdown({ currentSort }: SortDropdownProps) {
       <select
         value={currentSort}
         onChange={handleChange}
-        aria-label="Sort products by"
+        aria-label={t("shop.sortBy")}
         className="appearance-none rounded-md border border-border bg-white py-2 pl-3 pr-8 text-sm text-foreground outline-none focus:border-foreground focus:ring-1 focus:ring-foreground"
       >
         {sortOptions.map((option) => (
           <option key={option.value} value={option.value}>
-            {option.label}
+            {t(option.labelKey)}
           </option>
         ))}
       </select>

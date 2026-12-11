@@ -2,6 +2,7 @@ import { Link } from "@/i18n/navigation"
 import { cn } from "@/lib/utils"
 import type { PaginationMeta } from "@/types"
 import { ChevronLeft, ChevronRight } from "lucide-react"
+import { useTranslations } from "next-intl"
 
 interface PaginationProps {
   pagination: PaginationMeta
@@ -26,6 +27,7 @@ export function Pagination({
   searchParams = {},
   hrefFor,
 }: PaginationProps) {
+  const t = useTranslations()
   const { page, totalPages, hasNext, hasPrev } = pagination
 
   if (totalPages <= 1) return null
@@ -51,13 +53,13 @@ export function Pagination({
   return (
     <nav
       className="flex items-center justify-center gap-1"
-      aria-label="Pagination"
+      aria-label={t("common.pagination")}
     >
       {hasPrev ? (
         <Link
           href={buildHref(page - 1)}
           className="inline-flex h-10 w-10 items-center justify-center rounded-md hover:bg-accent"
-          aria-label="Previous page"
+          aria-label={t("common.previousPage")}
         >
           <ChevronLeft className="h-4 w-4" />
         </Link>
@@ -87,7 +89,7 @@ export function Pagination({
         <Link
           href={buildHref(page + 1)}
           className="inline-flex h-10 w-10 items-center justify-center rounded-md hover:bg-accent"
-          aria-label="Next page"
+          aria-label={t("common.nextPage")}
         >
           <ChevronRight className="h-4 w-4" />
         </Link>

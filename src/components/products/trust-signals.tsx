@@ -2,8 +2,10 @@ import { Truck, RotateCcw, Shield } from "lucide-react"
 import { formatPrice } from "@/lib/utils"
 import { siteConfig } from "@/lib/config"
 import { freeShippingOffered } from "@/lib/shipping-offer"
+import { useTranslations } from "next-intl"
 
 export function TrustSignals() {
+  const t = useTranslations()
   // With the threshold at 0 the offer is off, and the line would read "Free
   // shipping on orders over $0.00" on every product page. Say nothing instead.
   const showFreeShipping = freeShippingOffered()
@@ -25,7 +27,7 @@ export function TrustSignals() {
       </div>
       <div className="flex items-center gap-3 text-sm text-muted-foreground">
         <Shield className="h-4 w-4" />
-        <span>Secure checkout</span>
+        <span>{t("product.secureCheckout")}</span>
       </div>
     </div>
   )

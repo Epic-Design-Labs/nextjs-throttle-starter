@@ -5,32 +5,58 @@ import { siteConfig } from "@/lib/config"
 import { accountLinks, infoLinks } from "@/lib/navigation"
 import { categoryRepository } from "@/lib/repositories"
 import type { Category } from "@/types"
+import { getTranslations } from "next-intl/server"
 
-export const metadata: Metadata = {
-  title: "Sitemap",
-  description: `Browse the main sections of ${siteConfig.name}.`,
-  alternates: { canonical: `${siteConfig.url}/sitemap` },
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>
+}): Promise<Metadata> {
+  const { locale } = await params
+  // An explicit locale, so this does not read request state and stays
+  // safe for statically generated routes.
+  const t = await getTranslations({ locale })
+
+  return {
+    title: t("pages.sitemap"),
+    description: `Browse the main sections of ${siteConfig.name}.`,
+    alternates: { canonical: `${siteConfig.url}/sitemap` },
+  }
 }
 
 // The human-readable counterpart to app/sitemap.ts (which serves the XML for
 // crawlers at /sitemap.xml). Footer "Sitemap" links point here.
 
-const mainLinks = [
-  { name: "Home", href: "/" },
-  { name: "Shop All Products", href: "/shop" },
-  { name: "All Brands", href: "/brands" },
-  { name: "Search", href: "/search" },
-  { name: "Cart", href: "/cart" },
+const mainLinks: SitemapLink[] = [
+  { labelKey: "common.home", href: "/" },
+  { labelKey: "nav.shopAll", href: "/shop" },
+  { labelKey: "brands.title", href: "/brands" },
+  { labelKey: "common.search", href: "/search" },
+  { labelKey: "cart.title", href: "/cart" },
 ]
 
-const policyLinks = [
-  { name: "Shipping Policy", href: "/policies/shipping" },
-  { name: "Returns & Refunds", href: "/policies/returns" },
-  { name: "Privacy Policy", href: "/policies/privacy" },
-  { name: "Terms of Service", href: "/policies/terms" },
+const policyLinks: SitemapLink[] = [
+  { labelKey: "pages.shippingPolicy", href: "/policies/shipping" },
+  { labelKey: "pages.returnsRefunds", href: "/policies/returns" },
+  { labelKey: "pages.privacyPolicy", href: "/policies/privacy" },
+  { labelKey: "pages.termsOfService", href: "/policies/terms" },
 ]
 
-function LinkList({ links }: { links: { name: string; href: string }[] }) {
+/** A link whose label is a translation key, not display text. */
+interface SitemapLink {
+  labelKey: string
+  href: string
+}
+
+/**
+ * Takes labels already resolved, not keys.
+ *
+ * It is handed two different kinds of list: these static tables, whose labels
+ * are translation keys, and category names from the catalog, which are shown
+ * as the backend spells them. Resolving at the call site is what keeps a
+ * category name from being looked up as a key and rendering as "electronics".
+ */
+function LinkList({ links }: { links: { label: string; href: string }[] }) {
   return (
     <ul className="mt-3 space-y-2">
       {links.map((link) => (
@@ -39,7 +65,7 @@ function LinkList({ links }: { links: { name: string; href: string }[] }) {
             href={link.href}
             className="text-sm text-muted-foreground transition-colors hover:text-foreground hover:underline"
           >
-            {link.name}
+            {link.label}
           </Link>
         </li>
       ))}
@@ -63,6 +89,9 @@ function Section({
 }
 
 export default async function SitemapPage() {
+  const t = await getTranslations()
+  const resolve = (links: SitemapLink[]) =>
+    links.map((l) => ({ label: t(l.labelKey), href: l.href }))
   // NEVER CACHE AN OUTAGE.
   //
   // This used to `.catch(() => [])`, which reads like graceful degradation and
@@ -84,38 +113,34 @@ export default async function SitemapPage() {
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-16 sm:px-6 lg:px-8">
       <PageHeader
-        title="Sitemap"
+        title={t("pages.sitemap")}
         description="Every main section of the store in one place."
       />
 
       <p className="mt-4 max-w-2xl text-sm text-muted-foreground">
         Looking for the machine-readable version? Search engines can crawl the{" "}
-        <a href="/sitemap.xml" className="underline hover:text-foreground">
-          XML sitemap
-        </a>
+        <a href="/sitemap.xml" className="underline hover:text-foreground">{t("pages.xmlSitemap")}</a>
         .
       </p>
 
       <div className="mt-10 grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
-        <Section title="Main">
-          <LinkList links={mainLinks} />
+        <Section title={t("common.main")}>
+          <LinkList links={resolve(mainLinks)} />
         </Section>
-        <Section title="Information">
-          <LinkList links={infoLinks} />
+        <Section title={t("common.information")}>
+          <LinkList links={resolve(infoLinks)} />
         </Section>
-        <Section title="Your Account">
-          <LinkList links={accountLinks} />
+        <Section title={t("account.yourAccount")}>
+          <LinkList links={resolve(accountLinks)} />
         </Section>
-        <Section title="Policies">
-          <LinkList links={policyLinks} />
+        <Section title={t("pages.policies")}>
+          <LinkList links={resolve(policyLinks)} />
         </Section>
       </div>
 
       {topLevel.length > 0 && (
         <div className="mt-14">
-          <h2 className="text-sm font-semibold tracking-wide uppercase">
-            Shop by Category
-          </h2>
+          <h2 className="text-sm font-semibold tracking-wide uppercase">{t("home.shopByCategory")}</h2>
           <div className="mt-3 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
             {topLevel.map((category) => {
               const children = childrenOf(category.id)
@@ -130,7 +155,7 @@ export default async function SitemapPage() {
                   {children.length > 0 && (
                     <LinkList
                       links={children.map((child) => ({
-                        name: child.name,
+                        label: child.name,
                         href: `/${child.slug}`,
                       }))}
                     />

@@ -11,8 +11,10 @@ import { CartItem } from "@/components/cart/cart-item"
 import { CartSummary } from "@/components/cart/cart-summary"
 import { DiscountInput } from "@/components/cart/discount-input"
 import { useEffect, useState } from "react"
+import { useTranslations } from "next-intl"
 
 export default function CartPage() {
+  const t = useTranslations()
   const items = useCartStore((s) => s.items)
   const getSubtotal = useCartStore((s) => s.getSubtotal)
   const [mounted, setMounted] = useState(false)
@@ -21,7 +23,7 @@ export default function CartPage() {
   if (!mounted) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6 lg:px-8">
-        <PageHeader title="Shopping Cart" />
+        <PageHeader title={t("cart.shoppingCart")} />
       </div>
     )
   }
@@ -29,10 +31,10 @@ export default function CartPage() {
   if (items.length === 0) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6 lg:px-8">
-        <PageHeader title="Shopping Cart" />
+        <PageHeader title={t("cart.shoppingCart")} />
         <EmptyState
           icon={ShoppingBag}
-          title="Your cart is empty"
+          title={t("cart.empty")}
           description="Looks like you haven't added anything to your cart yet."
           actionLabel="Continue Shopping"
           actionHref="/shop"
@@ -45,7 +47,7 @@ export default function CartPage() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 pb-16 sm:px-6 sm:py-16 lg:px-8">
-      <PageHeader title="Shopping Cart" />
+      <PageHeader title={t("cart.shoppingCart")} />
       <div className="mt-8">
         <div className="divide-y">
           {items.map((item) => (
@@ -59,10 +61,10 @@ export default function CartPage() {
         <CartSummary subtotal={subtotal} withTotals={false} />
         <div className="mt-8 flex flex-col gap-3">
           <Button size="lg" asChild>
-            <Link href="/checkout">Proceed to Checkout</Link>
+            <Link href="/checkout">{t("common.proceedToCheckout")}</Link>
           </Button>
           <Button variant="outline" asChild>
-            <Link href="/shop">Continue Shopping</Link>
+            <Link href="/shop">{t("common.continueShopping")}</Link>
           </Button>
         </div>
       </div>

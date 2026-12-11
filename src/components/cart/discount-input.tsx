@@ -6,8 +6,10 @@ import { Input } from "@/components/ui/input"
 import { X } from "lucide-react"
 import { useCartStore } from "@/store/cart"
 import { toast } from "sonner"
+import { useTranslations } from "next-intl"
 
 export function DiscountInput() {
+  const t = useTranslations()
   const [code, setCode] = useState("")
   const [busy, setBusy] = useState(false)
   const applied = useCartStore((s) => s.appliedDiscount)
@@ -50,7 +52,7 @@ export function DiscountInput() {
     return (
       <div className="flex items-center justify-between rounded-md border border-success/40 bg-success/5 px-3 py-2 text-sm">
         <span>
-          <span className="text-muted-foreground">Code </span>
+          <span className="text-muted-foreground">{t("common.code")}</span>
           <span className="font-mono">{applied.code}</span>
           <span className="text-muted-foreground"> applied</span>
         </span>
@@ -59,7 +61,7 @@ export function DiscountInput() {
           variant="ghost"
           onClick={handleRemove}
           disabled={busy}
-          aria-label="Remove discount code"
+          aria-label={t("cart.removeDiscountCode")}
         >
           <X className="h-3.5 w-3.5" />
         </Button>
@@ -83,7 +85,7 @@ export function DiscountInput() {
             if (!busy && code.trim()) void handleApply()
           }
         }}
-        placeholder="Discount code"
+        placeholder={t("cart.discountCode")}
         autoComplete="off"
         spellCheck={false}
         className="h-9 font-mono text-sm uppercase"

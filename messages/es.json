@@ -43,7 +43,23 @@
     "language": "Idioma",
     "backToTop": "Volver arriba",
     "emailPlaceholder": "Introduce tu correo electrónico",
-    "newsletterEmailLabel": "Correo electrónico para el boletín"
+    "newsletterEmailLabel": "Correo electrónico para el boletín",
+    "skipToContent": "Saltar al contenido",
+    "more": "Más",
+    "clearSearch": "Borrar búsqueda",
+    "code": "Código",
+    "information": "Información",
+    "main": "Principal",
+    "previousPage": "Página anterior",
+    "nextPage": "Página siguiente",
+    "pagination": "Paginación",
+    "noProductsFound": "No se encontraron productos.",
+    "recentlyViewed": "Vistos recientemente",
+    "draft": "Borrador.",
+    "dismissAnnouncement": "Descartar anuncio",
+    "collapse": "Contraer",
+    "expand": "Expandir",
+    "home": "Inicio"
   },
   "nav": {
     "shop": "TIENDA",
@@ -53,7 +69,12 @@
     "openCart": "Abrir carrito",
     "searchProducts": "Buscar productos",
     "wishlist": "Lista de deseos",
-    "accountMenu": "Menú de cuenta"
+    "accountMenu": "Menú de cuenta",
+    "about": "Acerca de",
+    "contact": "Contacto",
+    "faq": "Preguntas frecuentes",
+    "newArrivals": "Novedades",
+    "shopAll": "Ver todos los productos"
   },
   "home": {
     "freeShipping": "Envío gratis en pedidos superiores a {threshold}",
@@ -62,7 +83,12 @@
     "joinNewsletter": "Únete a nuestro boletín",
     "newsletterDescription": "Recibe actualizaciones sobre nuevos productos y ofertas exclusivas.",
     "enterEmail": "Ingresa tu correo",
-    "subscribedSuccess": "¡Gracias por suscribirte!"
+    "subscribedSuccess": "¡Gracias por suscribirte!",
+    "needHelp": "¿Necesitas ayuda para crear tu tienda?",
+    "getStarter": "Obtener la plantilla",
+    "hireDeveloper": "Contratar a un desarrollador",
+    "viewOnGitHub": "Ver en GitHub",
+    "tagline": "Una plantilla de ecommerce gratuita y de código abierto creada con Next.js, Tailwind CSS y shadcn/ui. Lista para producción, totalmente adaptable y diseñada para conectarse a cualquier sistema de pago."
   },
   "shop": {
     "allProducts": "Todos los Productos",
@@ -71,7 +97,15 @@
     "newest": "Más recientes",
     "priceLowHigh": "Precio: Menor a Mayor",
     "priceHighLow": "Precio: Mayor a Menor",
-    "nameAZ": "Nombre: A-Z"
+    "nameAZ": "Nombre: A-Z",
+    "sortFeatured": "Destacados",
+    "sortNewest": "Más recientes",
+    "sortPriceAsc": "Precio: de menor a mayor",
+    "sortPriceDesc": "Precio: de mayor a menor",
+    "sortName": "Nombre: A-Z",
+    "resultsFor": "Resultados de \"{query}\"",
+    "metaDescription": "Explora nuestra colección completa de productos de calidad.",
+    "title": "Tienda"
   },
   "product": {
     "addedToWishlist": "Añadido a la lista de deseos",
@@ -84,7 +118,8 @@
     "secureCheckout": "Pago seguro",
     "decreaseQuantity": "Disminuir cantidad",
     "increaseQuantity": "Aumentar cantidad",
-    "addToCartAria": "Añadir al carrito"
+    "addToCartAria": "Añadir al carrito",
+    "outOfStockNotice": "Este artículo está agotado actualmente."
   },
   "cart": {
     "title": "Carrito",
@@ -98,12 +133,20 @@
     "total": "Total",
     "shippingNote": "Envío e impuestos calculados al pagar.",
     "freeShippingProgress": "Añade {amount} más para envío gratis",
-    "remove": "Eliminar {name}"
+    "remove": "Eliminar {name}",
+    "closeCart": "Cerrar carrito",
+    "discount": "Descuento",
+    "discountCode": "Código de descuento",
+    "removeDiscountCode": "Eliminar código de descuento",
+    "shippingTaxAtCheckout": "Los gastos de envío y los impuestos se calculan al finalizar la compra.",
+    "metaDescription": "Revisa tu carrito de compra."
   },
   "wishlist": {
     "title": "Lista de Deseos",
     "empty": "Tu lista de deseos está vacía",
-    "emptyDescription": "Guarda los productos que te gustan para encontrarlos fácilmente después."
+    "emptyDescription": "Guarda los productos que te gustan para encontrarlos fácilmente después.",
+    "loadError": "No pudimos cargar tu lista de deseos",
+    "metaDescription": "Tus productos guardados."
   },
   "search": {
     "title": "Buscar",
@@ -175,7 +218,9 @@
     "aptSuite": "Depto, suite (opcional)",
     "city": "Ciudad",
     "state": "Estado",
-    "zipCode": "Código postal"
+    "zipCode": "Código postal",
+    "yourAccount": "Tu cuenta",
+    "unavailable": "Las cuentas no están disponibles"
   },
   "checkout": {
     "title": "Pago",
@@ -191,7 +236,14 @@
     "orderConfirmed": "Tu pedido ha sido confirmado. Te enviaremos un correo con los detalles de seguimiento cuando se envíe.",
     "orderNumber": "Número de pedido",
     "date": "Fecha",
-    "viewOrders": "Ver Pedidos"
+    "viewOrders": "Ver Pedidos",
+    "paymentDetails": "Introduce tus datos de pago para completar el pedido.",
+    "fillAddress": "Introduce tu dirección arriba para ver las opciones de envío.",
+    "selectShipping": "Selecciona un método de envío para continuar.",
+    "selectState": "Selecciona un estado",
+    "shippingMethod": "Método de envío",
+    "orderReference": "Referencia del pedido",
+    "tax": "Impuestos"
   },
   "contact": {
     "title": "Contáctanos",
@@ -205,14 +257,24 @@
     "messagePlaceholder": "Cuéntanos más...",
     "fillAllFields": "Por favor completa todos los campos",
     "messageMinLength": "El mensaje debe tener al menos 10 caracteres",
-    "messageSent": "¡Mensaje enviado! Te responderemos pronto."
+    "messageSent": "¡Mensaje enviado! Te responderemos pronto.",
+    "phone": "Teléfono",
+    "website": "Sitio web",
+    "whatCanWeHelp": "¿En qué podemos ayudarte?",
+    "contactSupport": "Contactar con soporte",
+    "faqTitle": "Preguntas frecuentes",
+    "stillHaveQuestions": "¿Todavía tienes preguntas?",
+    "send": "Enviar mensaje",
+    "sending": "Enviando...",
+    "metaTitle": "Contacto"
   },
   "errors": {
     "notFound": "Página no encontrada",
     "notFoundDescription": "Lo sentimos, no pudimos encontrar la página que buscas.",
     "somethingWrong": "Algo salió mal",
     "couldntLoad": "No pudimos cargar esta página",
-    "tryAgainDescription": "Por favor intenta de nuevo. Si el problema persiste, contacta soporte."
+    "tryAgainDescription": "Por favor intenta de nuevo. Si el problema persiste, contacta soporte.",
+    "unexpected": "Se produjo un error inesperado. Vuelve a intentarlo."
   },
   "footer": {
     "shopColumn": "Tienda",
@@ -222,7 +284,8 @@
     "designBy": "Diseño de"
   },
   "brands": {
-    "title": "Todas las Marcas"
+    "title": "Todas las Marcas",
+    "pageTitle": "Marcas"
   },
   "admin": {
     "dashboard": "Panel",
@@ -236,5 +299,19 @@
     "manageOrders": "Administrar y rastrear pedidos de clientes.",
     "manageCustomers": "Ver y administrar tu base de clientes.",
     "noCustomers": "Aún no hay clientes. Los datos de clientes se llenarán cuando los usuarios creen cuentas."
+  },
+  "blog": {
+    "title": "Blog"
+  },
+  "pages": {
+    "title": "Páginas",
+    "policies": "Políticas",
+    "sitemap": "Mapa del sitio",
+    "xmlSitemap": "Mapa del sitio XML",
+    "yourAccount": "Tu cuenta",
+    "shippingPolicy": "Política de envíos",
+    "returnsRefunds": "Devoluciones y reembolsos",
+    "privacyPolicy": "Política de privacidad",
+    "termsOfService": "Términos del servicio"
   }
 }

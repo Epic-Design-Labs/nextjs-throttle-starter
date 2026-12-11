@@ -11,6 +11,7 @@ import { ProductGrid } from "@/components/products/product-grid"
 import { NewsletterForm } from "@/components/layout/newsletter-form"
 import { PLACEHOLDER_IMAGE } from "@/lib/constants"
 import { productRepository, categoryRepository } from "@/lib/repositories"
+import { getTranslations } from "next-intl/server"
 
 export const metadata: Metadata = {
   title: "Next.js Ecommerce Starter — Free Open-Source Template | Epic Design Labs",
@@ -39,6 +40,7 @@ export const metadata: Metadata = {
 }
 
 export default async function HomePage() {
+  const t = await getTranslations()
   const categories = await categoryRepository.list()
   const featuredProducts = await productRepository.getFeatured(4)
 
@@ -51,28 +53,26 @@ export default async function HomePage() {
           {/* Same rule as TrustSignals: no offer, no claim. */}
           {freeShippingOffered() && (
             <Badge variant="secondary" className="mb-4">
-              Free shipping on orders over{" "}
-              {formatPrice(siteConfig.freeShippingThreshold)}
+              {t("product.freeShipping", {
+                threshold: formatPrice(siteConfig.freeShippingThreshold),
+              })}
             </Badge>
           )}
+          {/* The store's own name, not a translated string. A fork renames itself
+              in src/lib/config.ts and the name is the same in every language. */}
           <h1 className="text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl">
-            Next.js Ecommerce Starter
+            {siteConfig.name}
           </h1>
           <p className="mt-6 text-lg text-muted-foreground">
-            A free, open-source ecommerce template built with Next.js, Tailwind CSS, and shadcn/ui.
-            Production-ready, fully responsive, and designed to connect to any checkout system.
+            {t("home.tagline")}
           </p>
           <div className="mt-8 flex flex-col gap-4 sm:flex-row sm:justify-center">
             <Button size="lg" asChild>
-              <Link href="/shop">
-                Shop Now
-                <ArrowRight className="ml-2 h-4 w-4" />
+              <Link href="/shop">{t("common.shopNow")}<ArrowRight className="ml-2 h-4 w-4" />
               </Link>
             </Button>
             <Button size="lg" variant="outline" asChild>
-              <Link href="https://github.com/Epic-Design-Labs/nextjs-ecommerce-starter" target="_blank" rel="noopener">
-                View on GitHub
-              </Link>
+              <Link href="https://github.com/Epic-Design-Labs/nextjs-ecommerce-starter" target="_blank" rel="noopener">{t("home.viewOnGitHub")}</Link>
             </Button>
           </div>
         </div>
@@ -81,15 +81,11 @@ export default async function HomePage() {
       {/* Categories */}
       <section className="mx-auto w-full max-w-[1440px] px-4 py-16 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between">
-          <h2 className="text-2xl font-bold tracking-tight">
-            Shop by Category
-          </h2>
+          <h2 className="text-2xl font-bold tracking-tight">{t("home.shopByCategory")}</h2>
           <Link
             href="/shop"
             className="text-sm font-medium text-muted-foreground hover:text-foreground"
-          >
-            View all
-          </Link>
+          >{t("common.viewAll")}</Link>
         </div>
         <div className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
           {categories.map((category) => (
@@ -116,15 +112,11 @@ export default async function HomePage() {
       {/* Featured Products */}
       <section className="mx-auto w-full max-w-[1440px] px-4 py-16 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between">
-          <h2 className="text-2xl font-bold tracking-tight">
-            Featured Products
-          </h2>
+          <h2 className="text-2xl font-bold tracking-tight">{t("home.featuredProducts")}</h2>
           <Link
             href="/shop"
             className="text-sm font-medium text-muted-foreground hover:text-foreground"
-          >
-            View all
-          </Link>
+          >{t("common.viewAll")}</Link>
         </div>
         <div className="mt-8">
           <ProductGrid products={featuredProducts} />
@@ -134,18 +126,14 @@ export default async function HomePage() {
       {/* Developer CTA */}
       <section className="border-t bg-neutral-50">
         <div className="mx-auto flex max-w-[1440px] flex-col items-center px-4 py-16 text-center sm:px-6 lg:px-8">
-          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
-            Need help building your store?
-          </h2>
+          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{t("home.needHelp")}</h2>
           <p className="mt-4 max-w-xl text-muted-foreground">
             This starter is free and open source. Grab it from GitHub and build your own,
             or work with our team at Epic Design Labs to bring your vision to life.
           </p>
           <div className="mt-8 flex flex-col gap-4 sm:flex-row">
             <Button size="lg" asChild>
-              <Link href="https://github.com/Epic-Design-Labs/nextjs-ecommerce-starter" target="_blank" rel="noopener">
-                Get the Starter
-                <ArrowRight className="ml-2 h-4 w-4" />
+              <Link href="https://github.com/Epic-Design-Labs/nextjs-ecommerce-starter" target="_blank" rel="noopener">{t("home.getStarter")}<ArrowRight className="ml-2 h-4 w-4" />
               </Link>
             </Button>
             {siteConfig.attribution && (
@@ -154,9 +142,7 @@ export default async function HomePage() {
                   href={siteConfig.attribution.url}
                   target="_blank"
                   rel="noopener"
-                >
-                  Hire a Developer
-                </Link>
+                >{t("home.hireDeveloper")}</Link>
               </Button>
             )}
           </div>
@@ -166,12 +152,8 @@ export default async function HomePage() {
       {/* Newsletter CTA */}
       <section className="bg-neutral-900 text-white">
         <div className="mx-auto flex max-w-[1440px] flex-col items-center px-4 py-16 text-center sm:px-6 lg:px-8">
-          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
-            Join our newsletter
-          </h2>
-          <p className="mt-4 text-neutral-400">
-            Get updates on new arrivals and exclusive offers.
-          </p>
+          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{t("home.joinNewsletter")}</h2>
+          <p className="mt-4 text-neutral-400">{t("home.newsletterDescription")}</p>
           <NewsletterForm />
         </div>
       </section>

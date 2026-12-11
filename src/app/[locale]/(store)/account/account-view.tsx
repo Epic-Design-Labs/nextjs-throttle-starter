@@ -3,6 +3,7 @@
 import { Link } from "@/i18n/navigation"
 import { AccountDashboard, SignIn } from "@usethrottle/auth/components"
 import { useAuth } from "@/hooks/use-throttle-account"
+import { useTranslations } from "next-intl"
 
 /**
  * Signed in: the SDK's tabbed account dashboard, with its tab in the URL hash
@@ -13,6 +14,7 @@ import { useAuth } from "@/hooks/use-throttle-account"
  * browser - so gating happens here, on what the client knows.
  */
 export function AccountView() {
+  const t = useTranslations()
   const { isAuthenticated, isLoading } = useAuth()
 
   if (isLoading) {
@@ -26,16 +28,14 @@ export function AccountView() {
   if (!isAuthenticated) {
     return (
       <div className="mx-auto max-w-md px-4 py-16 sm:px-6">
-        <h1 className="text-2xl font-semibold tracking-tight">Your account</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("account.yourAccount")}</h1>
         <p className="mt-2 mb-6 text-sm text-muted-foreground">
           Sign in to see your orders, addresses and saved cards.
         </p>
         <SignIn />
         <p className="mt-6 text-center text-sm text-muted-foreground">
           Just browsing?{" "}
-          <Link href="/shop" className="underline hover:text-foreground">
-            Continue shopping
-          </Link>
+          <Link href="/shop" className="underline hover:text-foreground">{t("common.continueShopping")}</Link>
         </p>
       </div>
     )

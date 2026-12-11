@@ -11,6 +11,7 @@ import { ProductGrid } from "@/components/products/product-grid"
 import { Pagination } from "@/components/products/pagination"
 import { listingHref } from "./listing-href"
 import type { Brand, Product, PaginationMeta } from "@/types"
+import { useTranslations } from "next-intl"
 
 interface BrandViewProps {
   brand: Brand
@@ -19,12 +20,13 @@ interface BrandViewProps {
 }
 
 export function BrandView({ brand, products, pagination }: BrandViewProps) {
+  const t = useTranslations()
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8">
       <Breadcrumb>
         <BreadcrumbList>
           <BreadcrumbItem>
-            <BreadcrumbLink render={<Link href="/brands" />}>Brands</BreadcrumbLink>
+            <BreadcrumbLink render={<Link href="/brands" />}>{t("brands.pageTitle")}</BreadcrumbLink>
           </BreadcrumbItem>
           <BreadcrumbSeparator />
           <BreadcrumbItem>

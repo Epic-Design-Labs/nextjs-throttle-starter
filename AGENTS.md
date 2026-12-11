@@ -95,6 +95,26 @@ This version has breaking changes — APIs, conventions, and file structure may 
   nothing marks it as a bug. `tests/unit/i18n-routing.test.ts` guards all of
   it.
 
+- **Translate the chrome, not the catalog, and never the brand.** UI copy goes
+  through `t()`; a product or category name comes from the backend and is shown
+  as the backend spells it; `siteConfig.name` is the store's own name and is
+  the same in every language. Link tables carry a `labelKey`, not a `name` -
+  `{ name: "All Brands" }` in a shared table put nine English labels in the
+  Spanish footer and nothing marked it as a bug. A missing key is a 500 in
+  production and a silent fallback in `next dev`, so
+  `tests/unit/i18n-messages.test.ts` checks every `t("...")` against both
+  catalogues, and checks the two catalogues have the same keys, no blanks, and
+  the same `{placeholders}`.
+- **A layout that translates must call `setRequestLocale` first.** Bare
+  `getTranslations()` reads request state, which does not exist while a route
+  is being statically generated. The store layout missed this and
+  `/policies/shipping` answered 500 instead of 404 - every policy ships as a
+  draft, so that route generates with zero params and every request took the
+  failing path. `tsc`, lint, the build and the whole suite stayed green; the
+  only trace was a `DYNAMIC_SERVER_USAGE` digest in the server log.
+  `getTranslations({ locale })` takes the locale explicitly and reads nothing,
+  which is why `generateMetadata` uses that form.
+
 - **The starter backlog is kept outside this repo.** Findings distilled from
   client builds live in the team's internal notes, not in `docs/` - this
   repository is public, so nothing here may name a client, their domain, their
