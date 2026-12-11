@@ -235,3 +235,81 @@ describe("the http subscriber", () => {
     ).rejects.toThrow(/^(?!.*dana@example\.com).*$/)
   })
 })
+
+describe("a repeat signup is not a failure", () => {
+  function provider(status: number, body: string) {
+    vi.stubGlobal("fetch", async () => new Response(body, { status }))
+    return createHttpSubscriber({
+      endpoint: "https://provider.example/subscribe",
+      apiKey: "k",
+    })
+  }
+
+  it.each([
+    ["Mailchimp", 400, '{"title":"Member Exists","detail":"dana@example.com is already a list member."}'],
+    ["Buttondown", 400, '{"detail":"That email address is already subscribed."}'],
+    ["a provider saying already a member", 422, '{"error":"Already a member"}'],
+    ["a provider saying duplicate", 400, '{"error":"Duplicate subscriber"}'],
+  ])("%s: resolves instead of throwing", async (_label, status, body) => {
+    // If "already subscribed" failed while a new address succeeded, the form
+    // would be an enumeration oracle: submit an address, read the status,
+    // learn whether that person shops here.
+    const sub = provider(status, body)
+    await expect(
+      sub.subscribe({ email: "dana@example.com" })
+    ).resolves.toBeUndefined()
+  })
+
+  it("still throws on a genuine 4xx rejection", async () => {
+    const sub = provider(400, '{"error":"Invalid API key"}')
+    await expect(sub.subscribe({ email: "dana@example.com" })).rejects.toThrow(
+      SubscribeError
+    )
+  })
+
+  it("still throws on a 5xx that happens to contain the phrase", async () => {
+    // A provider outage is a failure whatever its body says.
+    const sub = provider(503, "upstream says already subscribed, retry later")
+    await expect(sub.subscribe({ email: "dana@example.com" })).rejects.toThrow(
+      SubscribeError
+    )
+  })
+
+  it("never puts the provider body in the error it throws", async () => {
+    // Mailchimp's detail echoes the submitted address back.
+    const sub = provider(400, '{"detail":"dana@example.com is not valid."}')
+    await expect(
+      sub.subscribe({ email: "dana@example.com" })
+    ).rejects.toThrow(/^(?!.*dana@example\.com).*$/)
+  })
+})
+
+describe("the route answers the same either way", () => {
+  it("returns 200 for a new address and for one already on the list", async () => {
+    const limiter = await import("@/lib/http/rate-limit")
+    const mod = await import("@/lib/newsletter")
+
+    const results: number[] = []
+    for (const status of [200, 409, 400]) {
+      limiter.resetRateLimitsForTests()
+      mod.resetSubscriberForTests()
+      vi.stubGlobal(
+        "fetch",
+        async () =>
+          new Response(status === 400 ? '{"title":"Member Exists"}' : "{}", {
+            status,
+          })
+      )
+      vi.spyOn(mod, "getSubscriber").mockReturnValue(
+        createHttpSubscriber({
+          endpoint: "https://provider.example/subscribe",
+          apiKey: "k",
+        })
+      )
+      const { status: code } = await postJson({ email: "dana@example.com" })
+      results.push(code)
+    }
+
+    expect(results).toEqual([200, 200, 200])
+  })
+})

@@ -16,14 +16,56 @@ export interface HttpSubscriberConfig {
   name?: string
 }
 
+/** The unambiguous one: a conflict is a duplicate. Buttondown, Klaviyo. */
+const ALREADY_SUBSCRIBED_STATUS = new Set([409])
+
 /**
- * Statuses that mean "this address is already on the list".
+ * Phrases providers use to say "already on the list" while answering 4xx.
  *
- * Providers disagree: Mailchimp answers 400 with a member-exists body,
- * Buttondown 409. Both mean the subscriber got what they asked for, so
- * neither is an error here.
+ * Mailchimp returns 400 with `{"title":"Member Exists"}`, ConvertKit and
+ * others phrase it differently. Status alone cannot tell these apart from a
+ * genuine rejection, so the body has to be read.
  */
-const ALREADY_SUBSCRIBED = new Set([409])
+const ALREADY_SUBSCRIBED_PHRASES = [
+  "member exists",
+  "already subscribed",
+  "already a member",
+  "already a subscriber",
+  "already exists",
+  "duplicate",
+]
+
+/**
+ * Whether a non-ok response means the address was already on the list.
+ *
+ * This matters for two reasons, and the second is the one that bites.
+ *
+ * A repeat signup is not a failure - the person asked to be on the list and
+ * they are on the list - so showing them an error is wrong.
+ *
+ * And if "already subscribed" fails while a new address succeeds, the form
+ * becomes an enumeration oracle: anyone can submit addresses and read the
+ * status code to learn who shops here. Closing that is the point of
+ * resolving here rather than throwing.
+ *
+ * The body is matched but never returned or logged. These payloads echo the
+ * submitted address back - Mailchimp's detail is literally
+ * "<address> is already a list member."
+ */
+async function isAlreadySubscribed(response: Response): Promise<boolean> {
+  if (ALREADY_SUBSCRIBED_STATUS.has(response.status)) return true
+  // Only 4xx: a 5xx is the provider failing, whatever it says in the body.
+  if (response.status < 400 || response.status >= 500) return false
+
+  try {
+    const body = (await response.text()).toLowerCase()
+    return ALREADY_SUBSCRIBED_PHRASES.some((phrase) => body.includes(phrase))
+  } catch {
+    // Unreadable body: treat it as a real failure rather than guessing
+    // success, which would silently drop the signup.
+    return false
+  }
+}
 
 export function createHttpSubscriber(config: HttpSubscriberConfig): Subscriber {
   return {
@@ -46,8 +88,8 @@ export function createHttpSubscriber(config: HttpSubscriberConfig): Subscriber {
         ...fetchRetryOptionsFromEnv("NEWSLETTER"),
       })
 
-      if (ALREADY_SUBSCRIBED.has(response.status)) return
       if (response.ok) return
+      if (await isAlreadySubscribed(response)) return
 
       // The provider's error body is deliberately not read into the message.
       // These payloads echo the submitted address back, and this string ends
