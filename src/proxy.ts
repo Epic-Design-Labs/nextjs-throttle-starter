@@ -22,6 +22,7 @@ import { isLocalized } from "@/i18n/not-localized"
  */
 
 import type { CspDirectives } from "@/lib/csp-types"
+import { analyticsCsp } from "@/lib/analytics/csp"
 import { reviewsCsp } from "@/lib/reviews/csp"
 
 /**
@@ -76,7 +77,7 @@ const previewCsp: CspDirectives = {
  * The module contract: self-contained, env-gated, exports its own CSP
  * fragment, and ships a note saying how to remove it.
  */
-const connectorCsp: CspDirectives[] = [reviewsCsp()]
+const connectorCsp: CspDirectives[] = [reviewsCsp(), analyticsCsp()]
 
 /** Merge fragments into the base policy, de-duplicating each directive. */
 function composeCsp(...fragments: CspDirectives[]): string {
@@ -94,7 +95,19 @@ function composeCsp(...fragments: CspDirectives[]): string {
 function applySecurityHeaders(response: NextResponse): NextResponse {
   response.headers.set("X-Frame-Options", "DENY")
   response.headers.set("X-Content-Type-Options", "nosniff")
-  response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin")
+  // strict-origin, NOT strict-origin-when-cross-origin.
+  //
+  // The usual default sends the FULL url as the referrer on same-origin
+  // navigations, and this storefront puts the search query in `?q=` and the
+  // order id in `?order_id=`. So a shopper moving from
+  // /search?q=jane@example.com to any other page hands that query to every
+  // script on the next page through document.referrer - the analytics
+  // payload can be spotless and the data still escapes. Origin-only closes
+  // it for any third-party script, not only the ones in src/lib/analytics.
+  //
+  // The cost is the path of an external referrer; the origin survives, which
+  // is the part attribution actually uses.
+  response.headers.set("Referrer-Policy", "strict-origin")
   response.headers.set("X-DNS-Prefetch-Control", "on")
   response.headers.set(
     "Strict-Transport-Security",

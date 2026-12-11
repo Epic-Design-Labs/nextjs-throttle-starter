@@ -1,6 +1,6 @@
 "use client"
 
-import { Suspense } from "react"
+import { Suspense, useEffect } from "react"
 import { Link } from "@/i18n/navigation"
 import { useSearchParams } from "next/navigation"
 import { Button } from "@/components/ui/button"
@@ -10,6 +10,8 @@ import { CheckCircle } from "lucide-react"
 import { formatPrice, formatDate } from "@/lib/utils"
 import { useAuth, useOrder } from "@/hooks/use-throttle-account"
 import { useTranslations } from "next-intl"
+import { track } from "@/lib/analytics"
+import { siteConfig } from "@/lib/config"
 
 export default function CheckoutSuccessPage() {
   return (
@@ -36,6 +38,29 @@ function CheckoutSuccessContent() {
   const { isAuthenticated } = useAuth()
   const { data: order, isLoading, error } = useOrder(orderId ?? "")
   const loading = Boolean(orderId) && isAuthenticated && isLoading
+
+  // Once per order, not once per render. This page is a bookmarkable URL and
+  // a refresh is a normal thing for a buyer to do; without the guard every
+  // reload books another sale and the revenue figure drifts upward on its
+  // own. Keyed by order id in sessionStorage so a genuine second order in
+  // the same tab still counts.
+  useEffect(() => {
+    if (!orderId || !order) return
+    const key = `purchase-tracked:${orderId}`
+    try {
+      if (sessionStorage.getItem(key)) return
+      sessionStorage.setItem(key, "1")
+    } catch {
+      // Storage blocked. Reporting a possible duplicate is better than
+      // losing the sale from the numbers entirely.
+    }
+    track({
+      name: "purchase",
+      orderId,
+      value: order.total,
+      currency: order.currency ?? siteConfig.currency,
+    })
+  }, [orderId, order])
 
 
   return (

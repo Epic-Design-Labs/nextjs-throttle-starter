@@ -26,6 +26,8 @@ import type { CheckoutSession } from "@/types"
 import { US_STATES } from "@/lib/us-states"
 import { useAddresses, useCustomer } from "@/hooks/use-throttle-account"
 import { useTranslations } from "next-intl"
+import { track } from "@/lib/analytics"
+import { siteConfig } from "@/lib/config"
 
 const CHECKOUT_BASE_URL =
   process.env.NEXT_PUBLIC_THROTTLE_CHECKOUT_URL ?? "https://checkout.usethrottle.dev"
@@ -346,6 +348,16 @@ export default function CheckoutPage() {
     }
 
     setSubmitting(true)
+
+    // Fired on the attempt, not on success: the drop-off between starting a
+    // checkout and completing one is the number this event exists to show.
+    track({
+      name: "begin_checkout",
+      itemCount: items.reduce((n, i) => n + i.quantity, 0),
+      value: items.reduce((sum, i) => sum + i.price * i.quantity, 0),
+      currency: siteConfig.currency,
+    })
+
     try {
       const res = await fetch("/api/throttle/checkout-session", {
         method: "POST",

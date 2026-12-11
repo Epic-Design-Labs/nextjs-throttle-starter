@@ -4,6 +4,7 @@ import { LocaleSwitcher } from "@/components/layout/locale-switcher"
 import { siteConfig } from "@/lib/config"
 import { faqRepository, policyRepository } from "@/lib/repositories"
 import { getLocale, getTranslations } from "next-intl/server"
+import { ManageAnalytics } from "@/components/analytics/manage-analytics"
 
 function IconTwitter({ className }: { className?: string }) {
   return (
@@ -184,6 +185,8 @@ export async function Footer() {
           {/* The only way to reach the other language before this existed was
               to have the right Accept-Language header and no cookie. */}
           <LocaleSwitcher />
+          {/* Renders nothing until a provider is configured and answered. */}
+          <ManageAnalytics />
           <p className="text-xs text-muted-foreground">
             &copy; {siteConfig.copyrightYear} {siteConfig.name}. {t("footer.allRightsReserved")}
             <br className="sm:hidden" />
