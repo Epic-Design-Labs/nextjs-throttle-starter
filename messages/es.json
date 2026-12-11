@@ -114,12 +114,12 @@
     "removeFromWishlist": "Eliminar de lista de deseos",
     "youMayAlsoLike": "También te puede gustar",
     "freeShipping": "Envío gratis en pedidos superiores a {threshold}",
-    "hassleReturns": "Devoluciones sin complicaciones en 30 días",
     "secureCheckout": "Pago seguro",
     "decreaseQuantity": "Disminuir cantidad",
     "increaseQuantity": "Aumentar cantidad",
     "addToCartAria": "Añadir al carrito",
-    "outOfStockNotice": "Este artículo está agotado actualmente."
+    "outOfStockNotice": "Este artículo está agotado actualmente.",
+    "returnWindow": "Devoluciones en {days} días"
   },
   "cart": {
     "title": "Carrito",
@@ -312,7 +312,8 @@
     "shippingPolicy": "Política de envíos",
     "returnsRefunds": "Devoluciones y reembolsos",
     "privacyPolicy": "Política de privacidad",
-    "termsOfService": "Términos del servicio"
+    "termsOfService": "Términos del servicio",
+    "machineReadable": "¿Buscas la versión para máquinas? Los buscadores pueden rastrear el"
   },
   "content": {
     "fallbackTitle": "Sin traducir.",
@@ -321,5 +322,9 @@
   "about": {
     "builtBy": "Creada por {name}",
     "attribution": "Esta plantilla es de uso, modificación y despliegue libres. Si necesitas ayuda para personalizarla, integrar una pasarela de pago o construir algo más complejo, <contact>ponte en contacto</contact> o visita <site>{name}</site>."
+  },
+  "faq": {
+    "intro": "Respuestas a las preguntas más frecuentes sobre nuestros productos, envíos y políticas.",
+    "metaDescription": "Preguntas frecuentes sobre pedidos, envíos, devoluciones y más."
   }
 }

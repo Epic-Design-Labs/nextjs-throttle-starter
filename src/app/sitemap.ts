@@ -4,6 +4,7 @@ import { routing } from "@/i18n/routing"
 import {
   brandRepository,
   categoryRepository,
+  faqRepository,
   pageRepository,
   policyRepository,
   productRepository,
@@ -20,7 +21,8 @@ const STATIC_PATHS = [
   // /about is NOT here: it renders from content/pages/about.md, so its
   // locales depend on which translations exist. See aboutEntries below.
   { path: "/contact", priority: 0.6, changeFrequency: "monthly" as const },
-  { path: "/faq", priority: 0.5, changeFrequency: "monthly" as const },
+  // /faq is NOT here: every FAQ entry ships as a draft, so the route 404s
+  // until one is published. See faqEntries below.
   { path: "/sitemap", priority: 0.3, changeFrequency: "monthly" as const },
   // Policies are NOT listed here. They come from content files and ship as
   // drafts, so a hardcoded list would advertise four URLs that 404.
@@ -86,11 +88,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // listAllSlugs, NOT list({ limit: 10_000 }). A big limit looks like
   // enumeration and is not: a real API caps the page size and returns page 1
   // with a 200, so the sitemap silently holds a fraction of the catalog.
-  const [productSlugs, categories, brands, policies, about] = await Promise.all([
+  const [productSlugs, categories, brands, policies, faqEntries, about] =
+    await Promise.all([
     productRepository.listAllSlugs(),
     categoryRepository.list(),
     brandRepository.list(),
     policyRepository.list(),
+    faqRepository.list(),
     pageRepository.getBySlug("about"),
   ])
 
@@ -137,6 +141,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       )
     : []
 
+  // Listed only when something is published, or the sitemap advertises a 404.
+  const faqSitemapEntries: MetadataRoute.Sitemap =
+    faqEntries.length > 0
+      ? localizedEntries("/faq", {
+          lastModified: now,
+          changeFrequency: "monthly",
+          priority: 0.5,
+        })
+      : []
+
   const policyEntries: MetadataRoute.Sitemap = policies.flatMap((policy) =>
     localizedEntries(
       `/policies/${policy.slug}`,
@@ -151,6 +165,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...categoryEntries,
     ...brandEntries,
     ...aboutEntries,
+    ...faqSitemapEntries,
     ...policyEntries,
   ]
 }

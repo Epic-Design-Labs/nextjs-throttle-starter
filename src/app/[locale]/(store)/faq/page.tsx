@@ -1,107 +1,88 @@
 import type { Metadata } from "next"
-import { Link } from "@/i18n/navigation"
-import { useTranslations } from "next-intl"
-import { getTranslations } from "next-intl/server"
+import { notFound } from "next/navigation"
+import { getTranslations, setRequestLocale } from "next-intl/server"
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion"
+import { MarkdownContent } from "@/components/content/markdown-content"
+import { DraftBadge } from "@/components/content/draft-badge"
+import { FallbackNotice } from "@/components/content/fallback-notice"
+import { faqRepository } from "@/lib/repositories"
+import { renderTokens } from "@/lib/content/tokens"
+
+interface PageProps {
+  params: Promise<{ locale: string }>
+}
 
 export async function generateMetadata({
   params,
-}: {
-  params: Promise<{ locale: string }>
-}): Promise<Metadata> {
+}: PageProps): Promise<Metadata> {
   const { locale } = await params
   // An explicit locale, so this does not read request state and stays
   // safe for statically generated routes.
   const t = await getTranslations({ locale })
 
+  // Checked before the response commits, like every other content route: an
+  // untouched starter has no published FAQ and this URL must 404, not render
+  // an empty accordion.
+  const entries = await faqRepository.list(locale)
+  if (entries.length === 0) notFound()
+
   return {
     title: t("nav.faq"),
-    description: "Frequently asked questions about orders, shipping, returns, and more.",
+    description: t("faq.metaDescription"),
+    // Drafts being previewed must never be indexed.
+    robots: entries.some((e) => e.draft)
+      ? { index: false, follow: false }
+      : undefined,
   }
 }
 
-const faqs = [
-  {
-    question: "How long does shipping take?",
-    answer:
-      "Standard shipping typically takes 5-7 business days. Express shipping is available at checkout and delivers within 2-3 business days.",
-  },
-  {
-    question: "What is your return policy?",
-    answer:
-      "We offer a 30-day return policy on all items. Products must be in their original condition with tags attached. Visit our returns page for more details.",
-  },
-  {
-    question: "Do you ship internationally?",
-    answer:
-      "Yes, we ship to most countries worldwide. International shipping rates and delivery times vary by destination. You can see the exact cost at checkout.",
-  },
-  {
-    question: "How can I track my order?",
-    answer:
-      "Once your order ships, you'll receive a confirmation email with a tracking number. You can also track your order from your account dashboard.",
-  },
-  {
-    question: "What payment methods do you accept?",
-    answer:
-      "We accept all major credit cards (Visa, Mastercard, American Express), PayPal, and Apple Pay. All transactions are secured with SSL encryption.",
-  },
-  {
-    question: "How do I contact customer support?",
-    answer:
-      "You can reach us via our contact page, email us at support@store.com, or call (555) 123-4567. Our support team is available Monday through Friday, 9am to 5pm EST.",
-  },
-  {
-    question: "Can I change or cancel my order?",
-    answer:
-      "You can modify or cancel your order within 1 hour of placing it. After that, please contact our support team and we'll do our best to accommodate your request.",
-  },
-  {
-    question: "Do you offer gift cards?",
-    answer:
-      "Yes! Digital gift cards are available in denominations of $25, $50, $100, and $200. They're delivered instantly via email and never expire.",
-  },
-]
+/**
+ * The FAQ renders from `content/faq/*.md`.
+ *
+ * It was eight hardcoded English questions whose answers invented delivery
+ * estimates, a return window, a cancellation window, a list of accepted card
+ * brands, and a support email and phone number that belonged to nobody. They
+ * were also the last block of untranslated prose on the site, so a Spanish
+ * reader got the English answers under Spanish navigation.
+ *
+ * Every entry ships as a draft, so an untouched starter 404s this route and
+ * omits the link, rather than answering its customers with another store's
+ * invented facts.
+ */
+export default async function FAQPage({ params }: PageProps) {
+  const { locale } = await params
+  setRequestLocale(locale)
+  const t = await getTranslations()
 
-export default function FAQPage() {
-  const t = useTranslations()
+  const entries = await faqRepository.list(locale)
+  if (entries.length === 0) notFound()
+
   return (
     <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6 lg:px-8">
-      <h1 className="text-3xl font-bold tracking-tight">{t("contact.faqTitle")}</h1>
-      <p className="mt-4 text-muted-foreground">
-        Find answers to common questions about our products, shipping, and
-        policies.
-      </p>
+      <h1 className="text-3xl font-bold tracking-tight">
+        {t("contact.faqTitle")}
+      </h1>
+      <p className="mt-4 text-muted-foreground">{t("faq.intro")}</p>
 
       <Accordion className="mt-8">
-        {faqs.map((faq, index) => (
-          <AccordionItem key={index} value={`item-${index}`}>
+        {entries.map((entry) => (
+          <AccordionItem key={entry.slug} value={entry.slug}>
             <AccordionTrigger className="text-left">
-              {faq.question}
+              {entry.question}
             </AccordionTrigger>
-            <AccordionContent className="text-muted-foreground">
-              {faq.answer}
+            <AccordionContent>
+              {entry.draft && <DraftBadge />}
+              <FallbackNotice requested={locale} actual={entry.locale} />
+              <MarkdownContent>{renderTokens(entry.body)}</MarkdownContent>
             </AccordionContent>
           </AccordionItem>
         ))}
       </Accordion>
-
-      <div className="mt-12 rounded-lg border bg-neutral-50 p-6 text-center">
-        <h2 className="text-lg font-semibold">{t("contact.stillHaveQuestions")}</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Can&apos;t find what you&apos;re looking for? Our support team is
-          happy to help.
-        </p>
-        <Link
-          href="/contact"
-          className="mt-4 inline-block text-sm font-medium underline hover:text-foreground"
-        >{t("contact.contactSupport")}</Link>
-      </div>
     </div>
   )
 }

@@ -114,12 +114,12 @@
     "removeFromWishlist": "Remove from wishlist",
     "youMayAlsoLike": "You may also like",
     "freeShipping": "Free shipping on orders over {threshold}",
-    "hassleReturns": "30-day hassle-free returns",
     "secureCheckout": "Secure checkout",
     "decreaseQuantity": "Decrease quantity",
     "increaseQuantity": "Increase quantity",
     "addToCartAria": "Add to cart",
-    "outOfStockNotice": "This item is currently out of stock."
+    "outOfStockNotice": "This item is currently out of stock.",
+    "returnWindow": "{days}-day returns"
   },
   "cart": {
     "title": "Cart",
@@ -312,7 +312,8 @@
     "shippingPolicy": "Shipping Policy",
     "returnsRefunds": "Returns & Refunds",
     "privacyPolicy": "Privacy Policy",
-    "termsOfService": "Terms of Service"
+    "termsOfService": "Terms of Service",
+    "machineReadable": "Looking for the machine-readable version? Search engines can crawl the"
   },
   "content": {
     "fallbackTitle": "Not translated.",
@@ -321,5 +322,9 @@
   "about": {
     "builtBy": "Built by {name}",
     "attribution": "This template is free to use, modify and deploy. If you need help customizing it, integrating a payment provider, or building something more complex, <contact>get in touch</contact> or visit <site>{name}</site>."
+  },
+  "faq": {
+    "intro": "Answers to common questions about our products, shipping and policies.",
+    "metaDescription": "Frequently asked questions about orders, shipping, returns and more."
   }
 }

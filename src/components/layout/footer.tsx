@@ -2,7 +2,7 @@ import { Link } from "@/i18n/navigation"
 import { Separator } from "@/components/ui/separator"
 import { LocaleSwitcher } from "@/components/layout/locale-switcher"
 import { siteConfig } from "@/lib/config"
-import { policyRepository } from "@/lib/repositories"
+import { faqRepository, policyRepository } from "@/lib/repositories"
 import { getLocale, getTranslations } from "next-intl/server"
 
 function IconTwitter({ className }: { className?: string }) {
@@ -57,6 +57,8 @@ const footerLinks = {
     { labelKey: "nav.about", href: "/about" },
     { labelKey: "blog.title", href: "/blog" },
     { labelKey: "nav.contact", href: "/contact" },
+    // Shown only when an FAQ entry is published - every entry ships as a
+    // draft, so an untouched starter 404s this route. See companyLinks below.
     { labelKey: "nav.faq", href: "/faq" },
     { labelKey: "pages.sitemap", href: "/sitemap" },
   ],
@@ -88,6 +90,12 @@ export async function Footer() {
   // column at all rather than four links to pages that 404 - and a store that
   // publishes two of them gets exactly those two.
   const policies = await policyRepository.list(locale)
+  const faqEntries = await faqRepository.list(locale)
+
+  // Same rule as the Legal column: a link to a 404 is worse than no link.
+  const companyLinks = footerLinks.company.filter(
+    (link) => link.href !== "/faq" || faqEntries.length > 0
+  )
 
   // Social icons come from siteConfig.social, and an account with no URL is
   // not rendered. They were five `href="#"` links before: present on every
@@ -137,7 +145,7 @@ export async function Footer() {
           <div>
             <h3 className="text-sm font-semibold">{t("footer.companyColumn")}</h3>
             <ul className="mt-4 space-y-2">
-              {footerLinks.company.map((link) => (
+              {companyLinks.map((link) => (
                 <li key={t(link.labelKey)}>
                   <Link
                     href={link.href}

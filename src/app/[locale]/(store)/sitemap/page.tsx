@@ -3,6 +3,7 @@ import { Link } from "@/i18n/navigation"
 import { PageHeader } from "@/components/ui/page-header"
 import { siteConfig } from "@/lib/config"
 import { accountLinks, infoLinks } from "@/lib/navigation"
+import { faqRepository, policyRepository } from "@/lib/repositories"
 import { categoryRepository } from "@/lib/repositories"
 import type { Category } from "@/types"
 import { getTranslations } from "next-intl/server"
@@ -35,12 +36,10 @@ const mainLinks: SitemapLink[] = [
   { labelKey: "cart.title", href: "/cart" },
 ]
 
-const policyLinks: SitemapLink[] = [
-  { labelKey: "pages.shippingPolicy", href: "/policies/shipping" },
-  { labelKey: "pages.returnsRefunds", href: "/policies/returns" },
-  { labelKey: "pages.privacyPolicy", href: "/policies/privacy" },
-  { labelKey: "pages.termsOfService", href: "/policies/terms" },
-]
+// Policies are NOT listed here. They come from content files and every one
+// ships as a draft, so a hardcoded list advertises four URLs that 404 - the
+// footer was taught this and this page was missed. They are read from the
+// repository below, and the section is omitted when nothing is published.
 
 /** A link whose label is a translation key, not display text. */
 interface SitemapLink {
@@ -88,7 +87,12 @@ function Section({
   )
 }
 
-export default async function SitemapPage() {
+export default async function SitemapPage({
+  params,
+}: {
+  params: Promise<{ locale: string }>
+}) {
+  const { locale } = await params
   const t = await getTranslations()
   const resolve = (links: SitemapLink[]) =>
     links.map((l) => ({ label: t(l.labelKey), href: l.href }))
@@ -100,6 +104,14 @@ export default async function SitemapPage() {
   // the next revalidation. A throw fails the render, which is recoverable; a
   // cached empty page is not, and nothing in the logs says it happened.
   const categories: Category[] = await categoryRepository.list()
+  const policies = await policyRepository.list(locale)
+  const faqEntries = await faqRepository.list(locale)
+
+  // Same rule as the footer: every FAQ entry ships as a draft, so the route
+  // 404s until one is published. A link to a 404 is worse than no link.
+  const informationLinks = infoLinks.filter(
+    (link) => link.href !== "/faq" || faqEntries.length > 0
+  )
 
   const topLevel = categories
     .filter((category) => !category.parentId)
@@ -118,7 +130,7 @@ export default async function SitemapPage() {
       />
 
       <p className="mt-4 max-w-2xl text-sm text-muted-foreground">
-        Looking for the machine-readable version? Search engines can crawl the{" "}
+        {t("pages.machineReadable")}{" "}
         <a href="/sitemap.xml" className="underline hover:text-foreground">{t("pages.xmlSitemap")}</a>
         .
       </p>
@@ -128,14 +140,22 @@ export default async function SitemapPage() {
           <LinkList links={resolve(mainLinks)} />
         </Section>
         <Section title={t("common.information")}>
-          <LinkList links={resolve(infoLinks)} />
+          <LinkList links={resolve(informationLinks)} />
         </Section>
         <Section title={t("account.yourAccount")}>
           <LinkList links={resolve(accountLinks)} />
         </Section>
-        <Section title={t("pages.policies")}>
-          <LinkList links={resolve(policyLinks)} />
-        </Section>
+        {policies.length > 0 && (
+          <Section title={t("pages.policies")}>
+            <LinkList
+              links={policies.map((p) => ({
+                // A policy's title is its own content, not a UI string.
+                label: p.title,
+                href: `/policies/${p.slug}`,
+              }))}
+            />
+          </Section>
+        )}
       </div>
 
       {topLevel.length > 0 && (

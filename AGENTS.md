@@ -157,6 +157,27 @@ This version has breaking changes — APIs, conventions, and file structure may 
   reached THROWS; only a genuine 404 is `null`. Collapsing those two turns an
   outage into "nobody likes this product" across the whole catalog.
 
+- **A store may only tell a shopper what its owner agreed to.** The product
+  page promised "30-day hassle-free returns" in hardcoded English on every
+  fork, and the FAQ was eight hardcoded answers inventing delivery estimates,
+  a cancellation window, a list of accepted card brands, and a support address
+  and phone number belonging to nobody. Claims are configured now:
+  `returnWindowDays: 0` means SAY NOTHING, not "returns within zero days" -
+  the same disabled-is-not-zero rule as `freeShippingThreshold`, checked for
+  disabled-ness and never compared numerically. The FAQ is
+  `content/faq/*.md`, every entry drafted like the policies, so an untouched
+  starter 404s `/faq` and omits it from the footer, the HTML sitemap and
+  `sitemap.xml` rather than linking at a 404. The gift-card answer is simply
+  gone: the starter sells no gift cards, so there was no honest version of it.
+
+- **A source-grep test must strip comments first.** Three separate guards in
+  this repository have passed against code that still had the bug, because
+  the comment EXPLAINING the removed line quoted the line. `content/faq`'s
+  placeholder bodies quote `draft: true`; the adapter's doc comment quotes
+  `rating: 0`; trust-signals quotes "30-day hassle-free". Parse the
+  frontmatter, or strip `/*...*/` and `//...` before matching - see `code()`
+  in `tests/unit/trust-claims.test.ts`.
+
 - **The starter backlog is kept outside this repo.** Findings distilled from
   client builds live in the team's internal notes, not in `docs/` - this
   repository is public, so nothing here may name a client, their domain, their
