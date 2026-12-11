@@ -98,6 +98,26 @@ export function revokeConsent(): void {
   write("denied")
 }
 
+/**
+ * Forget the decision so the banner asks again.
+ *
+ * Withdrawal has to be as easy to reach as agreement was, and a banner that
+ * is gone forever after the first click is not a way to reach it. This backs
+ * the footer's "Manage analytics" control.
+ */
+export function reopenConsent(): void {
+  if (canRead()) {
+    try {
+      localStorage.removeItem(STORAGE_KEY)
+    } catch {
+      // nothing stored to clear
+    }
+  }
+  // Treated as a withdrawal until they answer again: the vendor is told to
+  // stop now, rather than carrying on while the banner sits there.
+  for (const listener of listeners) listener("denied")
+}
+
 /** True only for an explicit yes. "unknown" is not permission. */
 export function hasAnalyticsConsent(): boolean {
   return readConsent() === "granted"

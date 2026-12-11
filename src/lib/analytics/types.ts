@@ -59,4 +59,18 @@ export interface AnalyticsProvider {
   track(event: AnalyticsEvent): void
   /** The origins this provider talks to, for the CSP fragment. */
   origins: string[]
+  /**
+   * Tell the vendor where consent currently stands.
+   *
+   * A loaded script cannot be un-loaded, and most analytics scripts keep
+   * collecting on their own - page views on history changes, cookies,
+   * heartbeats - regardless of whether we call them again. Refusing to
+   * report OUR events stops our events and nothing else, so consent has to
+   * be expressed in each vendor's own terms.
+   *
+   * Symmetric on purpose. A one-way `disable()` either leaves the vendor
+   * running when consent lapses back to undecided, or latches off forever
+   * once it has fired. Anything that is not an explicit yes is `false`.
+   */
+  setConsent(granted: boolean): void
 }

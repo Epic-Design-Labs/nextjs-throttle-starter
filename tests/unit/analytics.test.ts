@@ -18,6 +18,22 @@ import {
 import { analyticsCsp } from "@/lib/analytics/csp"
 import { createGtagProvider, createPlausibleProvider } from "@/lib/analytics/providers"
 
+/** A window whose URL carries exactly the PII a shopper types. */
+function stubLocation(href: string) {
+  const url = new URL(href)
+  const calls: unknown[][] = []
+  const plausibleCalls: { name: string; opts?: Record<string, unknown> }[] = []
+  vi.stubGlobal("window", {
+    location: { origin: url.origin, pathname: url.pathname, href: url.href, hostname: url.hostname },
+    dataLayer: [],
+    gtag: (...args: unknown[]) => calls.push(args),
+    plausible: (name: string, opts?: Record<string, unknown>) =>
+      plausibleCalls.push({ name, opts }),
+  })
+  vi.stubGlobal("document", { cookie: "" })
+  return { calls, plausibleCalls }
+}
+
 /** A localStorage that works, for the node-only suite. */
 function stubStorage() {
   const store = new Map<string, string>()
@@ -145,27 +161,22 @@ describe("nothing is reported without a provider AND consent", () => {
 })
 
 describe("money is converted once, at the provider edge", () => {
+  afterEach(() => vi.unstubAllGlobals())
+
   it("sends major units, from the catalog's minor units", () => {
-    const sent: unknown[][] = []
-    vi.stubGlobal("window", {
-      dataLayer: [],
-      gtag: (...args: unknown[]) => sent.push(args),
-    })
+    const { calls } = stubLocation("https://shop.example.com/")
     createGtagProvider("G-1").track({
       name: "purchase",
       orderId: "o1",
       value: 7999,
       currency: "USD",
     })
-    expect(sent[0][2]).toMatchObject({ value: 79.99, currency: "USD" })
+    const event = calls.find((c) => c[0] === "event")!
+    expect(event[2]).toMatchObject({ value: 79.99, currency: "USD" })
   })
 
   it("leaves counts and ids alone", () => {
-    const sent: unknown[][] = []
-    vi.stubGlobal("window", {
-      dataLayer: [],
-      gtag: (...args: unknown[]) => sent.push(args),
-    })
+    const { calls } = stubLocation("https://shop.example.com/")
     createGtagProvider("G-1").track({
       name: "add_to_cart",
       productId: "p1",
@@ -174,17 +185,20 @@ describe("money is converted once, at the provider edge", () => {
       price: 1050,
       currency: "USD",
     })
-    expect(sent[0][2]).toMatchObject({ quantity: 3, price: 10.5, productId: "p1" })
+    const event = calls.find((c) => c[0] === "event")!
+    expect(event[2]).toMatchObject({ quantity: 3, price: 10.5, productId: "p1" })
   })
 
-  it("does not double-count Plausible page views", () => {
-    // Plausible's own script counts them; sending ours would double every one.
-    const calls: string[] = []
-    vi.stubGlobal("window", { plausible: (n: string) => calls.push(n) })
+  it("sends the Plausible page view itself, since the manual script will not", () => {
+    // This used to assert the opposite. The automatic script counted page
+    // views on its own - which is exactly why it had to go: it counted them
+    // from location.href, query string included. Manual mode counts nothing
+    // unless asked, so sending it here is now required, not a double count.
+    const { plausibleCalls } = stubLocation("https://shop.example.com/shop")
     const p = createPlausibleProvider("example.com")
     p.track({ name: "page_view", path: "/shop" })
     p.track({ name: "login" })
-    expect(calls).toEqual(["login"])
+    expect(plausibleCalls.map((c) => c.name)).toEqual(["pageview", "login"])
   })
 })
 
@@ -272,5 +286,139 @@ describe("the placeholder module is gone, not merely unused", () => {
         `name: "${name}"`
       )
     }
+  })
+})
+
+
+describe("the vendor script must not collect the URL's query string", () => {
+  // Keeping the query out of our own payload is only half the job, and it is
+  // the half that looks like the whole one. Every analytics script also reads
+  // location.href for itself. The storefront puts the search query in ?q= and
+  // the order id in ?order_id=, so this is the live path.
+  const DIRTY = "https://shop.example.com/search?q=jane.doe%40example.com+ssn+123-45-6789#x"
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  it("gtag switches the automatic page view OFF", () => {
+    const { calls } = stubLocation(DIRTY)
+    createGtagProvider("G-1").track({ name: "page_view", path: "/search" })
+    const config = calls.find((c) => c[0] === "config")
+    expect(config, "config call missing").toBeTruthy()
+    // Left on, GA4 fires a page view carrying the raw URL before any of our
+    // code can correct it.
+    expect(config![2]).toMatchObject({ send_page_view: false })
+  })
+
+  it("gtag sends a cleaned page_location on EVERY event", () => {
+    const { calls } = stubLocation(DIRTY)
+    const p = createGtagProvider("G-1")
+    p.track({ name: "page_view", path: "/search" })
+    p.track({ name: "search", resultCount: 0 })
+    const events = calls.filter((c) => c[0] === "event")
+    expect(events.length).toBe(2)
+    for (const e of events) {
+      const props = e[2] as Record<string, unknown>
+      expect(props.page_location).toBe("https://shop.example.com/search")
+      expect(JSON.stringify(props)).not.toContain("jane.doe")
+      expect(JSON.stringify(props)).not.toContain("123-45-6789")
+    }
+  })
+
+  it("plausible uses the MANUAL script, not the self-counting one", () => {
+    const p = createPlausibleProvider("example.com")
+    expect(p.scriptSrc).toContain("script.manual.js")
+  })
+
+  it("plausible sends a cleaned u on every call", () => {
+    const { plausibleCalls } = stubLocation(DIRTY)
+    const p = createPlausibleProvider("example.com")
+    p.track({ name: "page_view", path: "/search" })
+    p.track({ name: "search", resultCount: 0 })
+    expect(plausibleCalls.length).toBe(2)
+    for (const c of plausibleCalls) {
+      expect(c.opts?.u).toBe("https://shop.example.com/search")
+      expect(JSON.stringify(c.opts)).not.toContain("jane.doe")
+    }
+  })
+
+  it("the order id in the success URL never reaches the vendor", () => {
+    const { calls } = stubLocation(
+      "https://shop.example.com/checkout/success?order_id=ord-9981-secret"
+    )
+    createGtagProvider("G-1").track({
+      name: "purchase",
+      orderId: "ord-9981-secret",
+      value: 1000,
+      currency: "USD",
+    })
+    const event = calls.find((c) => c[0] === "event")!
+    // The id is in the payload by design - that is the purchase being
+    // reported. What must not happen is the whole URL leaking alongside it.
+    expect((event[2] as Record<string, unknown>).page_location).toBe(
+      "https://shop.example.com/checkout/success"
+    )
+  })
+})
+
+describe("withdrawal is enforced at the vendor, not only in track()", () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it("gtag is actively disabled, not just left alone", () => {
+    // A loaded script keeps collecting by itself. track() refusing to report
+    // stops OUR events and nothing else.
+    const { calls } = stubLocation("https://shop.example.com/")
+    createGtagProvider("G-ABC").setConsent(false)
+    const win = window as unknown as Record<string, unknown>
+    expect(win["ga-disable-G-ABC"]).toBe(true)
+    const update = calls.find((c) => c[0] === "consent" && c[1] === "update")
+    expect(update, "consent update not sent").toBeTruthy()
+    expect(update![2]).toMatchObject({ analytics_storage: "denied" })
+  })
+
+  it("does NOT latch off: granting again re-enables the vendor", () => {
+    // A one-way disable() means the first lapse to undecided turns GA4 off
+    // for good, and the next Accept does nothing.
+    stubLocation("https://shop.example.com/")
+    const p = createGtagProvider("G-ABC")
+    p.setConsent(false)
+    p.setConsent(true)
+    expect(
+      (window as unknown as Record<string, unknown>)["ga-disable-G-ABC"]
+    ).toBe(false)
+  })
+
+  it("every provider implements setConsent()", () => {
+    for (const p of [
+      createGtagProvider("G-1"),
+      createPlausibleProvider("example.com"),
+    ]) {
+      expect(typeof p.setConsent, p.name).toBe("function")
+    }
+  })
+
+  it("the loader keys on granted, so reopening is a no as well", () => {
+    // Reopening the choice clears the decision, which reads back as
+    // "unknown"; keying the teardown on "denied" left the vendor running
+    // while the banner sat there asking.
+    const src = readFileSync(
+      "src/components/analytics/analytics-scripts.tsx",
+      "utf8"
+    )
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/\/\/.*$/gm, "")
+    expect(src).toMatch(/provider\.setConsent\(granted\)/)
+    expect(src).not.toMatch(/consent\s*!==\s*"denied"/)
+  })
+
+  it("a visitor can reach the choice again after answering", () => {
+    // Consent that cannot be withdrawn as easily as it was given is not
+    // meaningfully consent, and the banner is gone after the first click.
+    const src = readFileSync(
+      "src/components/analytics/manage-analytics.tsx",
+      "utf8"
+    )
+    expect(src).toMatch(/reopenConsent/)
+    const footer = readFileSync("src/components/layout/footer.tsx", "utf8")
+    expect(footer).toMatch(/<ManageAnalytics \/>/)
   })
 })

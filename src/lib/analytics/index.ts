@@ -6,6 +6,7 @@ export type { AnalyticsEvent, AnalyticsProvider } from "./types"
 export {
   grantConsent,
   revokeConsent,
+  reopenConsent,
   readConsent,
   hasAnalyticsConsent,
   onConsentChange,

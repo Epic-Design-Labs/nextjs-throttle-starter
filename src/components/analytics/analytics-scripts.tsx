@@ -41,11 +41,28 @@ export function AnalyticsScripts() {
       script.setAttribute(key, value)
     }
     document.head.appendChild(script)
-    // Deliberately NOT removed on unmount or on withdrawal: pulling the tag
-    // out of the DOM does not un-load it, and re-adding it on the next grant
-    // would load it twice. Withdrawal is enforced by `track()` refusing to
-    // report, which is what actually stops the data.
+    // The tag is NOT pulled back out on withdrawal: removing it from the DOM
+    // does not un-load it, and re-adding it on a later grant would load it
+    // twice. Withdrawal is handled below instead, by telling the vendor.
   }, [provider, granted])
+
+  // Keep the vendor in step with the current answer.
+  //
+  // `track()` refusing to report stops OUR events and nothing else. An
+  // analytics script that is already loaded keeps collecting by itself -
+  // page views on history changes, cookies, heartbeats - so a visitor who
+  // says no after saying yes would carry on being tracked. This is the step
+  // that actually stops it.
+  //
+  // Driven by `granted`, NOT by `consent === "denied"`. Reopening the choice
+  // from the footer clears the stored decision, so the state goes back to
+  // "unknown" rather than "denied" - keying on "denied" left the vendor
+  // running while the banner sat there asking. Anything that is not an
+  // explicit yes is a no.
+  useEffect(() => {
+    if (!provider) return
+    provider.setConsent(granted)
+  }, [granted, provider])
 
   // Page views, including client-side navigations the script cannot see.
   useEffect(() => {

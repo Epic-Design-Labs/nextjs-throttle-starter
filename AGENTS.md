@@ -199,6 +199,28 @@ This version has breaking changes — APIs, conventions, and file structure may 
   takes no query prop so a call site cannot pass one. Money reaches the
   provider edge in minor units and is converted once, there.
 
+- **A clean payload is half the job: the vendor script reads the URL too.**
+  Keeping the search query out of our own event is the half that looks like
+  the whole one. Every analytics script also collects `location.href` for
+  itself - that is GA4's `page_location` and Plausible's `u` - and this
+  storefront puts the query in `?q=` and the order id in
+  `?order_id=`, so `/search?q=jane@example.com` reached the vendor with a
+  spotless payload attached. Both providers run in MANUAL mode for that
+  reason (`send_page_view: false`, `script.manual.js`) and pass a cleaned
+  origin+pathname on EVERY call. Switching the automatic page view back on
+  re-opens it, which is why a test asserts it is off.
+
+- **Refusing to send is not withdrawal.** `track()` dropping events stops
+  OUR events and nothing else; a script already in the document keeps
+  collecting on its own - page views on history changes, cookies, heartbeats
+  - so a visitor who said yes and then no carried on being tracked. A loaded
+  tag cannot be un-loaded, so withdrawal is expressed in each vendor's own
+  terms through `provider.disable()` (`ga-disable-<id>`, a denied consent
+  update, cookies cleared). And it has to be reachable: the banner is gone
+  after the first click, so `ManageAnalytics` in the footer reopens the
+  choice. Consent that cannot be withdrawn as easily as it was given is not
+  meaningfully consent.
+
 - **The starter backlog is kept outside this repo.** Findings distilled from
   client builds live in the team's internal notes, not in `docs/` - this
   repository is public, so nothing here may name a client, their domain, their
