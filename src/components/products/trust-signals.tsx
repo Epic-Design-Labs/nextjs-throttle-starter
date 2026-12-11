@@ -10,6 +10,14 @@ export function TrustSignals() {
   // shipping on orders over $0.00" on every product page. Say nothing instead.
   const showFreeShipping = freeShippingOffered()
 
+  // Same rule, same reason. 0 means "say nothing", not "returns within zero
+  // days" - and an unset window must not become a promise. This line used to
+  // claim a 30-day hassle-free window in hardcoded English on every product
+  // page of every fork.
+  const returnWindowDays = siteConfig.returnWindowDays
+  const showReturns =
+    typeof returnWindowDays === "number" && returnWindowDays > 0
+
   return (
     <div className="space-y-3">
       {showFreeShipping && (
@@ -21,10 +29,12 @@ export function TrustSignals() {
           </span>
         </div>
       )}
-      <div className="flex items-center gap-3 text-sm text-muted-foreground">
-        <RotateCcw className="h-4 w-4" />
-        <span>30-day hassle-free returns</span>
-      </div>
+      {showReturns && (
+        <div className="flex items-center gap-3 text-sm text-muted-foreground">
+          <RotateCcw className="h-4 w-4" />
+          <span>{t("product.returnWindow", { days: returnWindowDays })}</span>
+        </div>
+      )}
       <div className="flex items-center gap-3 text-sm text-muted-foreground">
         <Shield className="h-4 w-4" />
         <span>{t("product.secureCheckout")}</span>

@@ -84,6 +84,14 @@ export const siteConfig = {
   // that means *disabled* must be checked for disabled-ness, never compared
   // numerically.
   freeShippingThreshold: 7500, // in cents ($75.00); 0 disables the offer
+  // Return window advertised beside every product, in days.
+  //
+  // 0 means "say nothing", NOT "returns within zero days". The product page
+  // used to state "30-day hassle-free returns" in hardcoded English, which
+  // every fork inherited and no fork had agreed to - the same invented
+  // promise that content/policies/returns.md ships as a draft to avoid.
+  // Set it to your real window, and keep it in step with that policy.
+  returnWindowDays: 0,
   // Display-only, and deliberately unused by the cart summary: tax shown to a
   // buyer comes from the live Throttle quote at checkout, never from a local
   // guess. Kept for marketing copy or a project that wants an explicit
