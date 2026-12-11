@@ -42,6 +42,29 @@ function cleanLocation(): string {
 }
 
 /**
+ * The referring URL, stripped the same way.
+ *
+ * Belt and braces. `Referrer-Policy: strict-origin` in src/proxy.ts already
+ * keeps the query out of document.referrer for every script on the page,
+ * but a fork that loosens that header should not silently start leaking the
+ * search query again through this one. GA4 reads document.referrer for
+ * `page_referrer` unless it is given one.
+ *
+ * Plausible's browser script has no referrer override, so there the header
+ * is the only defence - another reason it is set at the edge rather than
+ * only here.
+ */
+function cleanReferrer(): string | undefined {
+  if (typeof document === "undefined" || !document.referrer) return undefined
+  try {
+    const url = new URL(document.referrer)
+    return url.origin + url.pathname
+  } catch {
+    return undefined
+  }
+}
+
+/**
  * Money reaches here in minor units, because that is how the catalog stores
  * it and rounding early is how totals drift. Analytics providers want a
  * decimal amount.
@@ -60,6 +83,24 @@ function payload(event: AnalyticsEvent): Record<string, unknown> {
   // Only the money fields are converted; counts and ids are left alone.
   for (const key of ["price", "value"]) {
     if (typeof out[key] === "number") out[key] = toMajorUnits(out[key] as number)
+  }
+  return out
+}
+
+/**
+ * Every domain a cookie for this host might have been scoped to: the host
+ * itself and each parent, with and without the leading dot.
+ *
+ * Stops at two labels, so it never tries to clear on a bare TLD. A host with
+ * no dot (localhost) just gets itself.
+ */
+export function cookieDomains(hostname: string): string[] {
+  const labels = hostname.split(".")
+  const out: string[] = []
+  for (let i = 0; i <= Math.max(0, labels.length - 2); i++) {
+    const domain = labels.slice(i).join(".")
+    if (!domain) continue
+    out.push(domain, `.${domain}`)
   }
   return out
 }
@@ -83,6 +124,7 @@ export function createGtagProvider(measurementId: string): AnalyticsProvider {
       window.gtag("config", measurementId, {
         send_page_view: false,
         page_location: cleanLocation(),
+        page_referrer: cleanReferrer(),
       })
       configured = true
     }
@@ -103,6 +145,7 @@ export function createGtagProvider(measurementId: string): AnalyticsProvider {
       window.gtag!("event", event.name, {
         ...payload(event),
         page_location: cleanLocation(),
+        page_referrer: cleanReferrer(),
         ...(event.name === "page_view" ? { page_path: event.path } : {}),
       })
     },
@@ -124,15 +167,17 @@ export function createGtagProvider(measurementId: string): AnalyticsProvider {
       })
       if (granted) return
 
-      // Best effort: drop the cookies it already set.
+      // Drop the cookies it already set.
+      //
+      // GA4 writes _ga on the highest registrable domain it can, so on
+      // shop.example.com the cookie lives on .example.com - a cleanup that
+      // only tries the current host leaves the tracking id in place and the
+      // visitor keeps their identity after withdrawing. Walk the parents.
       for (const name of ["_ga", `_ga_${measurementId.replace(/^G-/, "")}`]) {
-        for (const domain of [
-          window.location.hostname,
-          `.${window.location.hostname}`,
-        ]) {
+        document.cookie = `${name}=; Max-Age=0; path=/`
+        for (const domain of cookieDomains(window.location.hostname)) {
           document.cookie = `${name}=; Max-Age=0; path=/; domain=${domain}`
         }
-        document.cookie = `${name}=; Max-Age=0; path=/`
       }
     },
   }

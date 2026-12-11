@@ -16,10 +16,14 @@ import {
   track,
 } from "@/lib/analytics"
 import { analyticsCsp } from "@/lib/analytics/csp"
-import { createGtagProvider, createPlausibleProvider } from "@/lib/analytics/providers"
+import {
+  createGtagProvider,
+  createPlausibleProvider,
+  cookieDomains,
+} from "@/lib/analytics/providers"
 
 /** A window whose URL carries exactly the PII a shopper types. */
-function stubLocation(href: string) {
+function stubLocation(href: string, referrer = "") {
   const url = new URL(href)
   const calls: unknown[][] = []
   const plausibleCalls: { name: string; opts?: Record<string, unknown> }[] = []
@@ -30,8 +34,17 @@ function stubLocation(href: string) {
     plausible: (name: string, opts?: Record<string, unknown>) =>
       plausibleCalls.push({ name, opts }),
   })
-  vi.stubGlobal("document", { cookie: "" })
-  return { calls, plausibleCalls }
+  const cookiesSet: string[] = []
+  vi.stubGlobal("document", {
+    referrer,
+    get cookie() {
+      return ""
+    },
+    set cookie(v: string) {
+      cookiesSet.push(v)
+    },
+  })
+  return { calls, plausibleCalls, cookiesSet }
 }
 
 /** A localStorage that works, for the node-only suite. */
@@ -420,5 +433,73 @@ describe("withdrawal is enforced at the vendor, not only in track()", () => {
     expect(src).toMatch(/reopenConsent/)
     const footer = readFileSync("src/components/layout/footer.tsx", "utf8")
     expect(footer).toMatch(/<ManageAnalytics \/>/)
+  })
+})
+
+
+describe("the referrer is the other door the query escapes through", () => {
+  // Referrer-Policy was strict-origin-when-cross-origin, which sends the FULL
+  // url on same-origin navigations. A shopper moving off
+  // /search?q=jane@example.com hands that query to every script on the next
+  // page, however clean the payload is.
+  const DIRTY_REF = "https://shop.example.com/search?q=jane.doe%40example.com"
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  it("is set to strict-origin at the edge, for every script on the page", () => {
+    const proxy = readFileSync("src/proxy.ts", "utf8")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/\/\/.*$/gm, "")
+    expect(proxy).toMatch(/"Referrer-Policy",\s*"strict-origin"/)
+    expect(proxy).not.toMatch(/strict-origin-when-cross-origin/)
+  })
+
+  it("gtag is handed a cleaned page_referrer on every event", () => {
+    const { calls } = stubLocation("https://shop.example.com/p/widget", DIRTY_REF)
+    const p = createGtagProvider("G-1")
+    p.track({ name: "page_view", path: "/p/widget" })
+    p.track({ name: "login" })
+    const relevant = calls.filter((c) => c[0] === "event" || c[0] === "config")
+    expect(relevant.length).toBeGreaterThan(1)
+    for (const c of relevant) {
+      const props = c[c.length - 1] as Record<string, unknown>
+      expect(props.page_referrer).toBe("https://shop.example.com/search")
+      expect(JSON.stringify(props)).not.toContain("jane.doe")
+    }
+  })
+
+  it("survives a referrer that is not a url", () => {
+    const { calls } = stubLocation("https://shop.example.com/", "not a url")
+    expect(() => createGtagProvider("G-1").track({ name: "login" })).not.toThrow()
+    expect(calls.length).toBeGreaterThan(0)
+  })
+})
+
+describe("withdrawal clears the tracking id, wherever GA put it", () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it("walks the parent domains, not just the current host", () => {
+    // GA4 writes _ga on the highest registrable domain, so on
+    // shop.example.com it lives on .example.com. Clearing only the host
+    // leaves the identity intact after the visitor said no.
+    expect(cookieDomains("shop.example.com")).toContain(".example.com")
+    expect(cookieDomains("shop.example.com")).toContain("example.com")
+  })
+
+  it("never tries to clear on a bare TLD", () => {
+    expect(cookieDomains("shop.example.com")).not.toContain(".com")
+    expect(cookieDomains("shop.example.com")).not.toContain("com")
+  })
+
+  it("handles a host with no dot", () => {
+    expect(cookieDomains("localhost")).toEqual(["localhost", ".localhost"])
+  })
+
+  it("actually expires _ga on the parent domain", () => {
+    const { cookiesSet } = stubLocation("https://shop.example.com/")
+    createGtagProvider("G-ABC").setConsent(false)
+    const joined = cookiesSet.join("\n")
+    expect(joined).toMatch(/_ga=; Max-Age=0; path=\/; domain=\.example\.com/)
+    expect(joined).toMatch(/_ga_ABC=; Max-Age=0/)
   })
 })
