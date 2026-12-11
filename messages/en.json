@@ -313,5 +313,13 @@
     "returnsRefunds": "Returns & Refunds",
     "privacyPolicy": "Privacy Policy",
     "termsOfService": "Terms of Service"
+  },
+  "content": {
+    "fallbackTitle": "Not translated.",
+    "fallbackBody": "This page has no {requested} version, so the {actual} one is being shown. Add a file with the {requested} suffix beside it to translate it. Only locales that have content are advertised to search engines."
+  },
+  "about": {
+    "builtBy": "Built by {name}",
+    "attribution": "This template is free to use, modify and deploy. If you need help customizing it, integrating a payment provider, or building something more complex, <contact>get in touch</contact> or visit <site>{name}</site>."
   }
 }

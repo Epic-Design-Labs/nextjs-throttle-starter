@@ -21,11 +21,13 @@ function toPost(doc: MarkdownDoc): BlogPost {
     coverImage: d.coverImage as ProductImage | undefined,
     publishedAt: (d.publishedAt as string) ?? "",
     updatedAt: d.updatedAt as string | undefined,
+    locale: doc.locale,
+    availableLocales: doc.availableLocales,
   }
 }
 
-async function allPosts(): Promise<BlogPost[]> {
-  const docs = await loadCollection("blog")
+async function allPosts(locale?: string): Promise<BlogPost[]> {
+  const docs = await loadCollection("blog", locale)
   return docs
     .map(toPost)
     .sort(
@@ -54,8 +56,11 @@ function paginate<T>(items: T[], params?: PaginationParams): PaginatedResult<T> 
 }
 
 export const markdownBlogRepository = {
-  async list(params?: PaginationParams): Promise<PaginatedResult<BlogPost>> {
-    return paginate(await allPosts(), params)
+  async list(
+    params?: PaginationParams,
+    locale?: string
+  ): Promise<PaginatedResult<BlogPost>> {
+    return paginate(await allPosts(locale), params)
   },
 
   /**
@@ -70,8 +75,8 @@ export const markdownBlogRepository = {
     return (await allPosts()).map((p) => p.slug)
   },
 
-  async getBySlug(slug: string): Promise<BlogPost | null> {
-    return (await allPosts()).find((p) => p.slug === slug) ?? null
+  async getBySlug(slug: string, locale?: string): Promise<BlogPost | null> {
+    return (await allPosts(locale)).find((p) => p.slug === slug) ?? null
   },
 
   async getByTag(

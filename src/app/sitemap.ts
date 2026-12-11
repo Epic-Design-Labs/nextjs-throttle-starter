@@ -2,10 +2,11 @@ import type { MetadataRoute } from "next"
 import { siteConfig } from "@/lib/config"
 import { routing } from "@/i18n/routing"
 import {
-  productRepository,
-  categoryRepository,
   brandRepository,
+  categoryRepository,
+  pageRepository,
   policyRepository,
+  productRepository,
 } from "@/lib/repositories"
 
 // Static public routes. Admin, account, auth, and checkout are excluded
@@ -16,7 +17,8 @@ const STATIC_PATHS = [
   { path: "/brands", priority: 0.7, changeFrequency: "weekly" as const },
   { path: "/blog", priority: 0.7, changeFrequency: "weekly" as const },
   { path: "/pages", priority: 0.5, changeFrequency: "monthly" as const },
-  { path: "/about", priority: 0.6, changeFrequency: "monthly" as const },
+  // /about is NOT here: it renders from content/pages/about.md, so its
+  // locales depend on which translations exist. See aboutEntries below.
   { path: "/contact", priority: 0.6, changeFrequency: "monthly" as const },
   { path: "/faq", priority: 0.5, changeFrequency: "monthly" as const },
   { path: "/sitemap", priority: 0.3, changeFrequency: "monthly" as const },
@@ -38,20 +40,36 @@ function localizedPath(locale: string, path: string): string {
   return `${siteConfig.url}${prefix}${path}`
 }
 
-/** One entry per locale for a path, each carrying the full alternate set. */
+/**
+ * One entry per locale for a path, each carrying the alternate set.
+ *
+ * `availableLocales` limits both the entries and the alternates to locales
+ * that actually have content. UI routes omit it, because the chrome is
+ * translated in every locale - /es/shop really is the Spanish shop. Markdown
+ * routes pass it: if `about.es.md` does not exist, /es/about serves English,
+ * and listing it as the Spanish version is a duplicate content claim.
+ */
 function localizedEntries(
   path: string,
   options: {
     lastModified: Date
     changeFrequency: MetadataRoute.Sitemap[number]["changeFrequency"]
     priority: number
-  }
+  },
+  availableLocales?: string[]
 ): MetadataRoute.Sitemap {
+  const usable = availableLocales
+    ? routing.locales.filter((l) => availableLocales.includes(l))
+    : [...routing.locales]
+
+  // Content that exists in no configured locale is not a URL at all.
+  if (usable.length === 0) return []
+
   const languages = Object.fromEntries(
-    routing.locales.map((locale) => [locale, localizedPath(locale, path)])
+    usable.map((locale) => [locale, localizedPath(locale, path)])
   )
 
-  return routing.locales.map((locale) => ({
+  return usable.map((locale) => ({
     url: localizedPath(locale, path),
     lastModified: options.lastModified,
     changeFrequency: options.changeFrequency,
@@ -68,11 +86,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // listAllSlugs, NOT list({ limit: 10_000 }). A big limit looks like
   // enumeration and is not: a real API caps the page size and returns page 1
   // with a 200, so the sitemap silently holds a fraction of the catalog.
-  const [productSlugs, categories, brands, policies] = await Promise.all([
+  const [productSlugs, categories, brands, policies, about] = await Promise.all([
     productRepository.listAllSlugs(),
     categoryRepository.list(),
     brandRepository.list(),
     policyRepository.list(),
+    pageRepository.getBySlug("about"),
   ])
 
   const now = new Date()
@@ -109,12 +128,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     })
   )
 
+  // Markdown, like the policies: only the locales it is written in.
+  const aboutEntries: MetadataRoute.Sitemap = about
+    ? localizedEntries(
+        "/about",
+        { lastModified: now, changeFrequency: "monthly", priority: 0.6 },
+        about.availableLocales
+      )
+    : []
+
   const policyEntries: MetadataRoute.Sitemap = policies.flatMap((policy) =>
-    localizedEntries(`/policies/${policy.slug}`, {
-      lastModified: now,
-      changeFrequency: "yearly",
-      priority: 0.3,
-    })
+    localizedEntries(
+      `/policies/${policy.slug}`,
+      { lastModified: now, changeFrequency: "yearly", priority: 0.3 },
+      policy.availableLocales
+    )
   )
 
   return [
@@ -122,6 +150,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...productEntries,
     ...categoryEntries,
     ...brandEntries,
+    ...aboutEntries,
     ...policyEntries,
   ]
 }
