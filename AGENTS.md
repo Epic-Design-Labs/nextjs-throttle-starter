@@ -69,6 +69,14 @@ This version has breaking changes — APIs, conventions, and file structure may 
   backend that returns drafts, archived rows and unpriced items. Test a change
   to catalog visibility there, not only against the demo JSON - and note the
   stub's shape is the API's (`priceFinal`, `status`), not the storefront's.
+- **A form that reports success must have succeeded.** The contact form and
+  the newsletter both shipped as a `setTimeout` plus a cheerful toast, and the
+  newsletter one sat in the footer of every page. Any new form follows the
+  same shape: a provider resolved from the environment, `null` in production
+  when unconfigured, a route that answers 503 rather than pretending, and a
+  client that only celebrates on `response.ok`. Same for links - the footer's
+  social icons were five `href="#"` and are now omitted unless
+  `siteConfig.social` has a URL for them.
 - **Security headers and CSP live in `src/proxy.ts`** — Next 16's replacement
   for `middleware.ts`. The CSP is composed: a base policy, a preview-only
   fragment, and a `connectorCsp` array that optional modules register into.
