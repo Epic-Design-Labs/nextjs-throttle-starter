@@ -115,6 +115,25 @@ This version has breaking changes — APIs, conventions, and file structure may 
   `getTranslations({ locale })` takes the locale explicitly and reads nothing,
   which is why `generateMetadata` uses that form.
 
+- **Markdown content is translated by filename, and a missing translation is
+  not a 404.** `about.md` is the default locale, `about.es.md` is Spanish;
+  the suffix only counts when it IS a configured locale, or a page named
+  `v1.2-notes.md` becomes the slug `v1` in the locale `2-notes` and vanishes.
+  A slug with no file in the requested locale falls back to the default one -
+  a Spanish reader still gets `/es/about`, in English. What must NOT fall back
+  is the SEO claim: `contentAlternates()` and the sitemap advertise only the
+  locales a page is genuinely written in, because listing `/es/about` as the
+  Spanish version and serving English is a duplicate-content signal, not a
+  courtesy. `FallbackNotice` marks the seam wherever drafts are shown, so a
+  half-translated site does not look finished in dev.
+
+- **`CONTENT_SHOW_DRAFTS=1` against a production build poisons the ISR
+  cache.** Pages rendered while drafts are visible are written to
+  `.next/server/app/**`, and they keep being served after the flag comes back
+  off - an unpublished policy stays reachable with no flag set and nothing in
+  the logs. Preview drafts on a deployment with its own cache, or delete
+  `.next` before serving without the flag.
+
 - **The starter backlog is kept outside this repo.** Findings distilled from
   client builds live in the team's internal notes, not in `docs/` - this
   repository is public, so nothing here may name a client, their domain, their

@@ -46,7 +46,8 @@ function referencedKeys(src: string): string[] {
   const ns = clean.match(/use(?:Translations|Format)\(\s*"([^"]+)"\s*\)/)?.[1]
   const nsFromServer = clean.match(/getTranslations\(\s*"([^"]+)"\s*\)/)?.[1]
   const namespace = ns ?? nsFromServer
-  return [...clean.matchAll(/\bt\(\s*"([^"]+)"/g)].map((m) =>
+  // t("key"), and t.rich("key") for copy with a link or other markup in it.
+  return [...clean.matchAll(/\bt(?:\.rich|\.markup)?\(\s*"([^"]+)"/g)].map((m) =>
     namespace ? `${namespace}.${m[1]}` : m[1]
   )
 }

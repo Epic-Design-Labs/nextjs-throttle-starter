@@ -13,6 +13,10 @@ export interface PolicyPage {
   order: number
   /** True when the file still carries `draft: true`. */
   draft: boolean
+  /** The locale the body is actually written in. */
+  locale: string
+  /** Locales this policy has a file for. Only these may be advertised. */
+  availableLocales: string[]
 }
 
 function toPolicy(doc: MarkdownDoc): PolicyPage {
@@ -24,6 +28,8 @@ function toPolicy(doc: MarkdownDoc): PolicyPage {
     body: doc.body,
     order: typeof d.order === "number" ? d.order : Number.MAX_SAFE_INTEGER,
     draft: isDraft(d),
+    locale: doc.locale,
+    availableLocales: doc.availableLocales,
   }
 }
 
@@ -35,19 +41,19 @@ function toPolicy(doc: MarkdownDoc): PolicyPage {
  * store that launched with it would be publishing terms that are not its own
  * and that no lawyer has read. Hidden by default, they have to be opted into.
  */
-async function visiblePolicies(): Promise<PolicyPage[]> {
-  const all = (await loadCollection("policies")).map(toPolicy)
+async function visiblePolicies(locale?: string): Promise<PolicyPage[]> {
+  const all = (await loadCollection("policies", locale)).map(toPolicy)
   const visible = showDrafts() ? all : all.filter((p) => !p.draft)
   return visible.sort((a, b) => a.order - b.order || a.slug.localeCompare(b.slug))
 }
 
 export const markdownPolicyRepository = {
-  async list(): Promise<PolicyPage[]> {
-    return visiblePolicies()
+  async list(locale?: string): Promise<PolicyPage[]> {
+    return visiblePolicies(locale)
   },
 
-  async getBySlug(slug: string): Promise<PolicyPage | null> {
-    return (await visiblePolicies()).find((p) => p.slug === slug) ?? null
+  async getBySlug(slug: string, locale?: string): Promise<PolicyPage | null> {
+    return (await visiblePolicies(locale)).find((p) => p.slug === slug) ?? null
   },
 
   /** Every policy, drafts included. For tooling and tests, never for a page. */

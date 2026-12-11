@@ -22,9 +22,14 @@ export async function generateMetadata({
   }
 }
 
-export default async function PagesIndex() {
+export default async function PagesIndex({
+  params,
+}: {
+  params: Promise<{ locale: string }>
+}) {
+  const { locale } = await params
   const t = await getTranslations()
-  const pages = await pageRepository.list()
+  const pages = await pageRepository.list(locale)
 
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-16 sm:px-6 lg:px-8">
