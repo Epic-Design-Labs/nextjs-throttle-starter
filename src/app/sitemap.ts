@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next"
 import { siteConfig } from "@/lib/config"
+import { routing } from "@/i18n/routing"
 import {
   productRepository,
   categoryRepository,
@@ -23,6 +24,44 @@ const STATIC_PATHS = [
   // drafts, so a hardcoded list would advertise four URLs that 404.
 ]
 
+/**
+ * Every URL, in every locale, with hreflang alternates.
+ *
+ * `localePrefix: "as-needed"` means the default locale is unprefixed, so the
+ * English URLs here are unchanged from before this file knew about locales.
+ * The alternates are what make the Spanish pages discoverable: listing them
+ * as separate URLs without declaring the relationship reads to a crawler as
+ * duplicate content.
+ */
+function localizedPath(locale: string, path: string): string {
+  const prefix = locale === routing.defaultLocale ? "" : `/${locale}`
+  return `${siteConfig.url}${prefix}${path}`
+}
+
+/** One entry per locale for a path, each carrying the full alternate set. */
+function localizedEntries(
+  path: string,
+  options: {
+    lastModified: Date
+    changeFrequency: MetadataRoute.Sitemap[number]["changeFrequency"]
+    priority: number
+  }
+): MetadataRoute.Sitemap {
+  const languages = Object.fromEntries(
+    routing.locales.map((locale) => [locale, localizedPath(locale, path)])
+  )
+
+  return routing.locales.map((locale) => ({
+    url: localizedPath(locale, path),
+    lastModified: options.lastModified,
+    changeFrequency: options.changeFrequency,
+    priority:
+      // The default locale is the canonical one for ranking purposes.
+      locale === routing.defaultLocale ? options.priority : options.priority * 0.9,
+    alternates: { languages },
+  }))
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Fetch all dynamic content from the repository layer so swapping
   // backends (CMS, DB, API) doesn't break the sitemap.
@@ -38,40 +77,45 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const now = new Date()
 
-  const staticEntries: MetadataRoute.Sitemap = STATIC_PATHS.map((p) => ({
-    url: `${siteConfig.url}${p.path}`,
-    lastModified: now,
-    changeFrequency: p.changeFrequency,
-    priority: p.priority,
-  }))
+  const staticEntries: MetadataRoute.Sitemap = STATIC_PATHS.flatMap((p) =>
+    localizedEntries(p.path, {
+      lastModified: now,
+      changeFrequency: p.changeFrequency,
+      priority: p.priority,
+    })
+  )
 
-  const productEntries: MetadataRoute.Sitemap = productSlugs.map((slug) => ({
-    url: `${siteConfig.url}/${slug}`,
-    lastModified: now,
-    changeFrequency: "weekly",
-    priority: 0.8,
-  }))
+  const productEntries: MetadataRoute.Sitemap = productSlugs.flatMap((slug) =>
+    localizedEntries(`/${slug}`, {
+      lastModified: now,
+      changeFrequency: "weekly",
+      priority: 0.8,
+    })
+  )
 
-  const categoryEntries: MetadataRoute.Sitemap = categories.map((c) => ({
-    url: `${siteConfig.url}/${c.slug}`,
-    lastModified: now,
-    changeFrequency: "weekly",
-    priority: c.parentId ? 0.6 : 0.8,
-  }))
+  const categoryEntries: MetadataRoute.Sitemap = categories.flatMap((c) =>
+    localizedEntries(`/${c.slug}`, {
+      lastModified: now,
+      changeFrequency: "weekly",
+      priority: c.parentId ? 0.6 : 0.8,
+    })
+  )
 
-  const brandEntries: MetadataRoute.Sitemap = brands.map((b) => ({
-    url: `${siteConfig.url}/${b.slug}`,
-    lastModified: now,
-    changeFrequency: "weekly",
-    priority: 0.6,
-  }))
+  const brandEntries: MetadataRoute.Sitemap = brands.flatMap((b) =>
+    localizedEntries(`/${b.slug}`, {
+      lastModified: now,
+      changeFrequency: "weekly",
+      priority: 0.6,
+    })
+  )
 
-  const policyEntries: MetadataRoute.Sitemap = policies.map((policy) => ({
-    url: `${siteConfig.url}/policies/${policy.slug}`,
-    lastModified: now,
-    changeFrequency: "yearly",
-    priority: 0.3,
-  }))
+  const policyEntries: MetadataRoute.Sitemap = policies.flatMap((policy) =>
+    localizedEntries(`/policies/${policy.slug}`, {
+      lastModified: now,
+      changeFrequency: "yearly",
+      priority: 0.3,
+    })
+  )
 
   return [
     ...staticEntries,

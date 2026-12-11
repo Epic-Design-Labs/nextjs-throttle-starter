@@ -1,7 +1,9 @@
-import Link from "next/link"
+import { Link } from "@/i18n/navigation"
 import { Separator } from "@/components/ui/separator"
+import { LocaleSwitcher } from "@/components/layout/locale-switcher"
 import { siteConfig } from "@/lib/config"
 import { policyRepository } from "@/lib/repositories"
+import { getTranslations } from "next-intl/server"
 
 function IconTwitter({ className }: { className?: string }) {
   return (
@@ -77,6 +79,7 @@ const SOCIAL_ACCOUNTS = [
 }>
 
 export async function Footer() {
+  const t = await getTranslations()
   // Legal links come from the published policies, not a hardcoded list. All
   // four policies ship as drafts, so an untouched starter shows no Legal
   // column at all rather than four links to pages that 404 - and a store that
@@ -112,7 +115,7 @@ export async function Footer() {
 
           {/* Shop */}
           <div>
-            <h3 className="text-sm font-semibold">Shop</h3>
+            <h3 className="text-sm font-semibold">{t("footer.shopColumn")}</h3>
             <ul className="mt-4 space-y-2">
               {footerLinks.shop.map((link) => (
                 <li key={link.name}>
@@ -129,7 +132,7 @@ export async function Footer() {
 
           {/* Company */}
           <div>
-            <h3 className="text-sm font-semibold">Company</h3>
+            <h3 className="text-sm font-semibold">{t("footer.companyColumn")}</h3>
             <ul className="mt-4 space-y-2">
               {footerLinks.company.map((link) => (
                 <li key={link.name}>
@@ -147,7 +150,7 @@ export async function Footer() {
           {/* Legal - omitted entirely when no policy is published */}
           {policies.length > 0 && (
             <div>
-              <h3 className="text-sm font-semibold">Legal</h3>
+              <h3 className="text-sm font-semibold">{t("footer.legalColumn")}</h3>
               <ul className="mt-4 space-y-2">
                 {policies.map((policy) => (
                   <li key={policy.slug}>
@@ -167,12 +170,15 @@ export async function Footer() {
         <Separator className="my-8" />
 
         <div className="flex flex-col-reverse gap-4 sm:flex-row sm:items-center sm:justify-between">
+          {/* The only way to reach the other language before this existed was
+              to have the right Accept-Language header and no cookie. */}
+          <LocaleSwitcher />
           <p className="text-xs text-muted-foreground">
-            &copy; {siteConfig.copyrightYear} {siteConfig.name}. All rights reserved.
+            &copy; {siteConfig.copyrightYear} {siteConfig.name}. {t("footer.allRightsReserved")}
             <br className="sm:hidden" />
             {siteConfig.attribution && (
               <>
-                {" "}Design by{" "}
+                {" "}{t("footer.designBy")}{" "}
                 <a
                   href={siteConfig.attribution.url}
                   target="_blank"

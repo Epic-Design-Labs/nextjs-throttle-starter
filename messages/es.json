@@ -39,7 +39,11 @@
     "items": "artículos",
     "item": "artículo",
     "orders": "pedidos",
-    "order": "pedido"
+    "order": "pedido",
+    "language": "Idioma",
+    "backToTop": "Volver arriba",
+    "emailPlaceholder": "Introduce tu correo electrónico",
+    "newsletterEmailLabel": "Correo electrónico para el boletín"
   },
   "nav": {
     "shop": "TIENDA",
@@ -79,7 +83,8 @@
     "hassleReturns": "Devoluciones sin complicaciones en 30 días",
     "secureCheckout": "Pago seguro",
     "decreaseQuantity": "Disminuir cantidad",
-    "increaseQuantity": "Aumentar cantidad"
+    "increaseQuantity": "Aumentar cantidad",
+    "addToCartAria": "Añadir al carrito"
   },
   "cart": {
     "title": "Carrito",
@@ -212,7 +217,9 @@
   "footer": {
     "shopColumn": "Tienda",
     "companyColumn": "Empresa",
-    "legalColumn": "Legal"
+    "legalColumn": "Legal",
+    "allRightsReserved": "Todos los derechos reservados.",
+    "designBy": "Diseño de"
   },
   "brands": {
     "title": "Todas las Marcas"

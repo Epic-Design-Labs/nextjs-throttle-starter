@@ -84,7 +84,7 @@ const CATALOG_IMPORT = /^\s*import\s[^\n]*["'][^"'\n]*data\/products\.json["']/m
 describe("the wishlist page does not import the catalog", () => {
   it("has no products.json import", async () => {
     const { readFile } = await import("node:fs/promises")
-    const source = await readFile("src/app/(store)/wishlist/page.tsx", "utf8")
+    const source = await readFile("src/app/[locale]/(store)/wishlist/page.tsx", "utf8")
 
     // The whole catalog, draft rows included, used to ship to the browser
     // because of this one import in a client component. Match an import

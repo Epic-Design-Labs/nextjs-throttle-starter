@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { listingHref } from "@/app/(store)/[slug]/listing-href"
+import { listingHref } from "@/app/[locale]/(store)/[slug]/listing-href"
 
 describe("listingHref", () => {
   it("sends page 1 to the bare slug, not /page/1", () => {

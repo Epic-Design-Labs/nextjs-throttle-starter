@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { toast } from "sonner"
+import { useTranslations } from "next-intl"
 
 /**
  * Newsletter signup.
@@ -13,6 +14,7 @@ import { toast } from "sonner"
  * is one that actually happened.
  */
 export function NewsletterForm() {
+  const t = useTranslations("common")
   const [email, setEmail] = useState("")
   const [company, setCompany] = useState("")
   const [loading, setLoading] = useState(false)
@@ -51,8 +53,8 @@ export function NewsletterForm() {
     <form onSubmit={handleSubmit} className="mt-8 flex w-full max-w-md gap-2">
       <input
         type="email"
-        placeholder="Enter your email"
-        aria-label="Email address for newsletter"
+        placeholder={t("emailPlaceholder")}
+        aria-label={t("newsletterEmailLabel")}
         value={email}
         onChange={(e) => setEmail(e.target.value)}
         required
@@ -70,7 +72,7 @@ export function NewsletterForm() {
         className="sr-only"
       />
       <Button variant="secondary" type="submit" disabled={loading}>
-        {loading ? "..." : "Subscribe"}
+        {loading ? "..." : t("subscribe")}
       </Button>
     </form>
   )
