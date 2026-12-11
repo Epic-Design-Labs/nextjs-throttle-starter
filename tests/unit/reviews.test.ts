@@ -267,6 +267,20 @@ describe("a product id reaches an authenticated URL, so it is checked", () => {
     }
   })
 
+  it("rejects a single dot, which is also a dot segment", () => {
+    // `/products/./reviews/summary` normalizes to
+    // `/products/reviews/summary`. Checking for ".." alone let this through.
+    for (const id of [".", "...", "...."]) {
+      expect(isSafeProductId(id)).toBe(false)
+    }
+  })
+
+  it("still accepts ids that merely CONTAIN a dot", () => {
+    for (const id of ["widget.v2", "a.b", ".hidden", "_x", "-y"]) {
+      expect(isSafeProductId(id)).toBe(true)
+    }
+  })
+
   it("rejects anything that could forge a log line", () => {
     expect(isSafeProductId("a\nFAKE LOG LINE")).toBe(false)
     expect(isSafeProductId("a\r\n[reviews] all good")).toBe(false)

@@ -77,10 +77,14 @@ export function toSummary(
  * carries the provider's bearer token, so it is attacker-controlled input on
  * an authenticated request. Two things it must not be allowed to do:
  *
- *   Traverse. `encodeURIComponent` escapes `/` but NOT `.`, so a bare `..`
- *   survives and `/products/../reviews/summary` normalizes to
- *   `/reviews/summary` on most servers - a different authenticated endpoint
- *   than the one we meant to call.
+ *   Traverse. `encodeURIComponent` escapes `/` but NOT `.`, so a dot segment
+ *   survives: `/products/../reviews/summary` normalizes to
+ *   `/reviews/summary`, and `/products/./reviews/summary` to
+ *   `/products/reviews/summary` - both a different authenticated endpoint
+ *   than the one we meant to call. Checking for `..` alone is NOT enough,
+ *   which a second pass over this function is how we found out. The id is
+ *   always a single path segment, since `/` is rejected, and a single
+ *   segment is a dot segment exactly when it is nothing but dots.
  *
  *   Forge log lines. The id is logged on failure, and a newline in it would
  *   let a caller write whatever it likes into the log.
@@ -91,5 +95,11 @@ export function toSummary(
 const SAFE_PRODUCT_ID = /^[A-Za-z0-9._:-]{1,128}$/
 
 export function isSafeProductId(id: string): boolean {
-  return SAFE_PRODUCT_ID.test(id) && !id.includes("..")
+  if (!SAFE_PRODUCT_ID.test(id)) return false
+  // "." and ".." and "...": every all-dots id is a dot segment.
+  if (/^\.+$/.test(id)) return false
+  // Redundant with the line above today, and kept anyway: it is the rule
+  // someone will reach for first if the charset ever widens.
+  if (id.includes("..")) return false
+  return true
 }
