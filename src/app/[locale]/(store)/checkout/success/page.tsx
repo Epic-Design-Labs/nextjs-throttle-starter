@@ -1,6 +1,6 @@
 "use client"
 
-import { Suspense, useEffect } from "react"
+import { Suspense, useEffect, useState } from "react"
 import { Link } from "@/i18n/navigation"
 import { useSearchParams } from "next/navigation"
 import { Button } from "@/components/ui/button"
@@ -12,6 +12,8 @@ import { useAuth, useOrder } from "@/hooks/use-throttle-account"
 import { useTranslations } from "next-intl"
 import { track } from "@/lib/analytics"
 import { siteConfig } from "@/lib/config"
+import { readConfirmationTokenFor } from "@/lib/orders/confirmation-handoff"
+import type { ThrottleOrder } from "@/lib/throttle/types"
 
 export default function CheckoutSuccessPage() {
   return (
@@ -36,8 +38,48 @@ function CheckoutSuccessContent() {
   // them. Showing a guest their line items needs a signed, order-bound
   // confirmation token minted at checkout; that is still to build.
   const { isAuthenticated } = useAuth()
-  const { data: order, isLoading, error } = useOrder(orderId ?? "")
-  const loading = Boolean(orderId) && isAuthenticated && isLoading
+  const { data: accountOrder, isLoading, error } = useOrder(orderId ?? "")
+
+  // A guest redeems the token minted for them at checkout. It is read after
+  // mount, not during render: sessionStorage does not exist on the server
+  // and reading it in the render body hydrate-mismatches every visit.
+  const [guestOrder, setGuestOrder] = useState<ThrottleOrder | null>(null)
+  const [guestLoading, setGuestLoading] = useState(false)
+
+  useEffect(() => {
+    if (isAuthenticated || !orderId) return
+    const token = readConfirmationTokenFor(orderId)
+    // No token means no claim to this order: an un-itemised confirmation is
+    // the correct view, not a failure to report.
+    if (!token) return
+
+    let cancelled = false
+    setGuestLoading(true)
+    void fetch("/api/orders/confirmation", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ orderId, token }),
+    })
+      .then(async (res) => {
+        if (!res.ok) return null
+        const data = (await res.json()) as { order?: ThrottleOrder }
+        return data.order ?? null
+      })
+      .catch(() => null)
+      .then((result) => {
+        if (cancelled) return
+        setGuestOrder(result)
+        setGuestLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [isAuthenticated, orderId])
+
+  // One order, whichever way it was proved.
+  const order = accountOrder ?? guestOrder
+  const loading =
+    Boolean(orderId) && ((isAuthenticated && isLoading) || guestLoading)
 
   // Once per order, not once per render. This page is a bookmarkable URL and
   // a refresh is a normal thing for a buyer to do; without the guard every
@@ -69,19 +111,20 @@ function CheckoutSuccessContent() {
         <CheckCircle className="h-16 w-16 text-success" />
         <h1 className="mt-6 text-3xl font-bold tracking-tight">{t("checkout.thankYou")}</h1>
         <p className="mt-4 text-muted-foreground">
-          Your order has been confirmed. We&apos;ll send you an email with
-          tracking details once it ships.
+          {t("checkout.confirmedBlurb")}
         </p>
 
         {loading && (
-          <p className="mt-8 text-sm text-muted-foreground">Loading order…</p>
+          <p className="mt-8 text-sm text-muted-foreground">
+            {t("checkout.loadingOrder")}
+          </p>
         )}
 
         {error && (
           <p className="mt-8 text-sm text-destructive">{error.message}</p>
         )}
 
-        {orderId && !isAuthenticated && (
+        {orderId && !isAuthenticated && !order && !loading && (
           <Card className="mt-8 w-full text-left">
             <CardContent className="space-y-2 pt-6">
               <div className="flex justify-between text-sm">
@@ -89,8 +132,7 @@ function CheckoutSuccessContent() {
                 <span className="font-mono text-xs">{orderId}</span>
               </div>
               <p className="text-sm text-muted-foreground">
-                Your receipt is on its way by email. Sign in with the address
-                you used to see the full order.
+                {t("checkout.guestReceiptNote")}
               </p>
             </CardContent>
           </Card>
@@ -125,7 +167,7 @@ function CheckoutSuccessContent() {
                 <span className="text-muted-foreground">{t("cart.shipping")}</span>
                 <span>
                   {order.shippingTotal === 0
-                    ? "Free"
+                    ? t("cart.free")
                     : formatPrice(order.shippingTotal)}
                 </span>
               </div>

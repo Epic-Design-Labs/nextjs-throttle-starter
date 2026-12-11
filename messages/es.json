@@ -139,7 +139,8 @@
     "discountCode": "Código de descuento",
     "removeDiscountCode": "Eliminar código de descuento",
     "shippingTaxAtCheckout": "Los gastos de envío y los impuestos se calculan al finalizar la compra.",
-    "metaDescription": "Revisa tu carrito de compra."
+    "metaDescription": "Revisa tu carrito de compra.",
+    "free": "Gratis"
   },
   "wishlist": {
     "title": "Lista de Deseos",
@@ -243,7 +244,10 @@
     "selectState": "Selecciona un estado",
     "shippingMethod": "Método de envío",
     "orderReference": "Referencia del pedido",
-    "tax": "Impuestos"
+    "tax": "Impuestos",
+    "confirmedBlurb": "Tu pedido ha sido confirmado. Te enviaremos un correo con los datos de seguimiento cuando se envíe.",
+    "loadingOrder": "Cargando pedido…",
+    "guestReceiptNote": "Tu recibo va de camino por correo. Inicia sesión con la dirección que usaste para ver el pedido completo."
   },
   "contact": {
     "title": "Contáctanos",
