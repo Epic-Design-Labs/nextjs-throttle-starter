@@ -126,8 +126,17 @@ export interface Product {
   categoryIds: string[]
   tags: string[]
   variants: ProductVariant[]
-  rating: number
-  reviewCount: number
+  /**
+   * Aggregate review score, ABSENT when nothing has reviewed this product.
+   *
+   * Optional on purpose. The starter has no review system, so an untouched
+   * fork shows no stars at all rather than inventing them - and a backend
+   * that returns no aggregate must leave this undefined, never `{rating: 0,
+   * count: 0}`. Zero stars is a claim ("rated, badly"); absence is the truth
+   * ("not rated"). It is also what keeps `aggregateRating` out of the
+   * product's structured data, which Google treats as a policy matter.
+   */
+  reviews?: ReviewSummary
   featured: boolean
   /**
    * Merchandising order for search results: lower sorts first, absent sorts
@@ -276,17 +285,26 @@ export interface Payment {
   metadata?: Record<string, string>
 }
 
-// --- Review (placeholder for v2) ---
+// --- Reviews ---
 
-export interface Review {
-  id: string
-  productId: string
-  userId: string
-  rating: number // 1-5
-  title: string
-  content: string
-  verified: boolean
-  createdAt: string
+/**
+ * What a storefront needs to draw stars: a mean and the number it is drawn
+ * from. Both or neither - a mean with no count is social proof nobody can
+ * check, and a count with no mean says nothing.
+ *
+ * Individual reviews are NOT modelled here. The starter does not store
+ * reviews; `src/lib/reviews/` is the seam for the third-party service that
+ * does, and that service's own types describe its review objects.
+ */
+export interface ReviewSummary {
+  /**
+   * Mean score on a 1-5 scale, because that is what `<StarRating />` draws.
+   * A provider that scores out of 10 or 100 is normalized in the adapter,
+   * not here - the storefront should never have to ask what scale it got.
+   */
+  rating: number
+  /** How many reviews the mean is drawn from. Never 0: absent instead. */
+  count: number
 }
 
 // ============================================================================

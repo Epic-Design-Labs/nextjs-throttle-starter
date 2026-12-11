@@ -13,6 +13,7 @@ import {
 import { formatPrice } from "@/lib/utils"
 import { isUnpriced } from "@/lib/pricing"
 import { siteConfig } from "@/lib/config"
+import { getReviewProvider } from "@/lib/reviews"
 
 interface SlugPageProps {
   params: Promise<{ slug: string }>
@@ -170,6 +171,9 @@ export default async function SlugPage({ params }: SlugPageProps) {
     return (
       <ProductDetailView
         product={product}
+        // Whether to mount the client-side lookup at all. A store with no
+        // review service must not fire a request per product page.
+        hasReviewProvider={getReviewProvider() !== null}
         relatedProducts={relatedProducts}
         brand={brand}
         categoryAncestors={categoryAncestors}

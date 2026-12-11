@@ -21,7 +21,8 @@ import { isLocalized } from "@/i18n/not-localized"
  * forgeable; don't.
  */
 
-type CspDirectives = Record<string, string[]>
+import type { CspDirectives } from "@/lib/csp-types"
+import { reviewsCsp } from "@/lib/reviews/csp"
 
 /**
  * Base policy — core storefront only: self and Throttle (the checkout embed).
@@ -75,7 +76,7 @@ const previewCsp: CspDirectives = {
  * The module contract: self-contained, env-gated, exports its own CSP
  * fragment, and ships a note saying how to remove it.
  */
-const connectorCsp: CspDirectives[] = []
+const connectorCsp: CspDirectives[] = [reviewsCsp()]
 
 /** Merge fragments into the base policy, de-duplicating each directive. */
 function composeCsp(...fragments: CspDirectives[]): string {

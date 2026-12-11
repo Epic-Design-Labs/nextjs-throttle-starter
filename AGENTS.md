@@ -133,6 +133,29 @@ This version has breaking changes — APIs, conventions, and file structure may 
   off - an unpublished policy stays reachable with no flag set and nothing in
   the logs. Preview drafts on a deployment with its own cache, or delete
   `.next` before serving without the flag.
+- **Stars are absent, not zero, and the starter invents none.** The demo
+  catalog carries no `rating` or `reviewCount`, so an untouched fork shows no
+  stars anywhere. It used to ship 14 products rated 4.3-4.9 with review counts
+  in the hundreds, and the product page published them to Google as an
+  `aggregateRating` - fabricated social proof is a policy matter there, not a
+  cosmetic one. `ReviewSummary` is optional and means both numbers or neither;
+  `<StarRating />` renders NOTHING without one, and that rule lives in the
+  component so the four surfaces cannot drift. A backend reporting "nothing has
+  reviewed this" as `0 / 0` must map to undefined - the adapter template
+  hardcoded `rating: 0, reviewCount: 0`, which put five empty stars on every
+  product of every store that connected a real API. There is deliberately no
+  development stand-in: a fake subscriber prints a line nobody ships, while
+  fake review scores render as real stars on real staging sites.
+
+- **Reviews come from a service, never from this repo.** `src/lib/reviews/` is
+  the seam - env-gated provider, `null` when unconfigured, a route that answers
+  503 rather than inventing a score, and `reviewsCsp()` registered in
+  `connectorCsp` so the provider's widget is not silently blocked. It is
+  fetched from a route and NOT folded into the product render: pages are
+  cached, so a review service that is down during a revalidation would bake
+  "no reviews" into the HTML and serve it as truth. A provider that cannot be
+  reached THROWS; only a genuine 404 is `null`. Collapsing those two turns an
+  outage into "nobody likes this product" across the whole catalog.
 
 - **The starter backlog is kept outside this repo.** Findings distilled from
   client builds live in the team's internal notes, not in `docs/` - this

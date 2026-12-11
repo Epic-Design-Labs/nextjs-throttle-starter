@@ -85,7 +85,7 @@ export function ProductCard({ product }: ProductCardProps) {
         </button>
       </div>
       <div className="mt-3">
-        <StarRating rating={product.rating} reviewCount={product.reviewCount} size="sm" />
+        <StarRating summary={product.reviews} size="sm" />
         <h3 className="mt-1 text-sm font-medium text-foreground group-hover:underline">
           {product.name}
         </h3>
