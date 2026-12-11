@@ -69,3 +69,27 @@ export function toSummary(
 
   return { rating, count: Math.floor(count) }
 }
+
+/**
+ * Whether a product id is safe to put in an upstream URL and a log line.
+ *
+ * The id arrives from the request path and is interpolated into a URL that
+ * carries the provider's bearer token, so it is attacker-controlled input on
+ * an authenticated request. Two things it must not be allowed to do:
+ *
+ *   Traverse. `encodeURIComponent` escapes `/` but NOT `.`, so a bare `..`
+ *   survives and `/products/../reviews/summary` normalizes to
+ *   `/reviews/summary` on most servers - a different authenticated endpoint
+ *   than the one we meant to call.
+ *
+ *   Forge log lines. The id is logged on failure, and a newline in it would
+ *   let a caller write whatever it likes into the log.
+ *
+ * Dots, colons and dashes are allowed because real backends use them in
+ * ids (UUIDs, namespaced SKUs); `..` anywhere is not.
+ */
+const SAFE_PRODUCT_ID = /^[A-Za-z0-9._:-]{1,128}$/
+
+export function isSafeProductId(id: string): boolean {
+  return SAFE_PRODUCT_ID.test(id) && !id.includes("..")
+}

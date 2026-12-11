@@ -7,7 +7,7 @@ import {
   resetReviewProviderForTests,
 } from "@/lib/reviews"
 import { createHttpReviewProvider } from "@/lib/reviews/http-provider"
-import { ReviewLookupError } from "@/lib/reviews/types"
+import { isSafeProductId, ReviewLookupError } from "@/lib/reviews/types"
 import { StarRating } from "@/components/products/star-rating"
 import { aggregateRatingLd } from "@/lib/json-ld"
 
@@ -122,8 +122,12 @@ describe("an unreachable provider is not an unreviewed product", () => {
       .fn()
       .mockResolvedValue(Response.json({ average: 4, count: 2 }))
     vi.stubGlobal("fetch", fetchMock)
-    await createHttpReviewProvider(config).getSummary("a/b c")
-    expect(fetchMock.mock.calls[0][0]).toBe("https://api.example.com/p/a%2Fb%20c")
+    // A colon is legal in a real id and still has to be encoded in a path.
+    // Ids with a slash or a space never get this far - see the id checks.
+    await createHttpReviewProvider(config).getSummary("brand:widget.v2")
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "https://api.example.com/p/brand%3Awidget.v2"
+    )
   })
 
   it("reads the fields a provider actually uses", async () => {
@@ -239,5 +243,67 @@ describe("the adapter template does not manufacture zeroes", () => {
     expect(src).not.toMatch(/rating:\s*0\s*,/)
     expect(src).not.toMatch(/reviewCount:\s*0\s*,/)
     expect(src).toMatch(/reviews:\s*toReviewSummary\(/)
+  })
+})
+
+describe("a product id reaches an authenticated URL, so it is checked", () => {
+  it("accepts the shapes real backends use", () => {
+    for (const id of [
+      "p1",
+      "SKU-1234",
+      "9f8e7d6c-5b4a-3210-fedc-ba9876543210",
+      "brand:widget.v2",
+    ]) {
+      expect(isSafeProductId(id)).toBe(true)
+    }
+  })
+
+  it("rejects traversal", () => {
+    // encodeURIComponent escapes `/` but NOT `.`, so a bare `..` survives
+    // and /products/../reviews/summary normalizes to a DIFFERENT
+    // authenticated endpoint than the one we meant to call.
+    for (const id of ["..", "../admin", "a/../b", "..%2fadmin"]) {
+      expect(isSafeProductId(id)).toBe(false)
+    }
+  })
+
+  it("rejects anything that could forge a log line", () => {
+    expect(isSafeProductId("a\nFAKE LOG LINE")).toBe(false)
+    expect(isSafeProductId("a\r\n[reviews] all good")).toBe(false)
+  })
+
+  it("rejects empty and absurdly long ids", () => {
+    expect(isSafeProductId("")).toBe(false)
+    expect(isSafeProductId("a".repeat(129))).toBe(false)
+  })
+
+  it("the provider refuses one rather than calling the upstream", async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal("fetch", fetchMock)
+    const provider = createHttpReviewProvider({
+      endpoint: "https://api.example.com/p/{productId}/summary",
+      apiKey: "k",
+    })
+    await expect(provider.getSummary("..")).rejects.toBeInstanceOf(
+      ReviewLookupError
+    )
+    // The point: the credentialed request was never made.
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it("refuses a $-pattern id outright", async () => {
+    // The id check rejects it before the replacement ever runs, which is the
+    // stronger guarantee. The function form of String.replace in the
+    // provider is belt-and-braces behind it.
+    const fetchMock = vi.fn()
+    vi.stubGlobal("fetch", fetchMock)
+    expect(isSafeProductId("a$&b")).toBe(false)
+    await expect(
+      createHttpReviewProvider({
+        endpoint: "https://api.example.com/p/{productId}/summary",
+        apiKey: "k",
+      }).getSummary("a$&b")
+    ).rejects.toBeInstanceOf(ReviewLookupError)
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })

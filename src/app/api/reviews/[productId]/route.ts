@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 import { getReviewProvider } from "@/lib/reviews"
-import { ReviewLookupError } from "@/lib/reviews/types"
+import { isSafeProductId, ReviewLookupError } from "@/lib/reviews/types"
 import { checkRateLimit, clientKeyFromHeaders } from "@/lib/http/rate-limit"
 
 export const runtime = "nodejs"
@@ -58,6 +58,12 @@ export async function GET(
 
   const { productId } = await params
 
+  // Rejected before it reaches the provider. The id goes into a URL that
+  // carries the provider's credentials, and into a log line.
+  if (!isSafeProductId(productId)) {
+    return NextResponse.json({ error: "Invalid product id." }, { status: 400 })
+  }
+
   try {
     const summary = await provider.getSummary(productId)
     // `null` is a real answer - this product has no reviews - and is safe to
@@ -72,8 +78,10 @@ export async function GET(
     )
   } catch (error) {
     if (error instanceof ReviewLookupError) {
+      // Quoted, so a control character in the id cannot forge a log line
+      // even if the check above is ever loosened.
       console.error(
-        `[reviews] ${provider.name} lookup failed for ${productId}:`,
+        `[reviews] ${provider.name} lookup failed for ${JSON.stringify(productId)}:`,
         error.message
       )
       // 502, no cache header: an outage must never be stored as "no reviews".

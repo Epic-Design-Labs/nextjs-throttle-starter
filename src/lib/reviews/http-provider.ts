@@ -1,5 +1,6 @@
 import { fetchWithRetry, fetchRetryOptionsFromEnv } from "@/lib/http/fetch-with-retry"
 import {
+  isSafeProductId,
   ReviewLookupError,
   toSummary,
   type ReviewProvider,
@@ -56,7 +57,20 @@ export function createHttpReviewProvider(
   return {
     name,
     async getSummary(productId: string): Promise<ReviewSummary | null> {
-      const url = endpoint.replace("{productId}", encodeURIComponent(productId))
+      // Checked here too, not only in the route. This is a library: the
+      // next caller may not be the route, and the request it builds carries
+      // the provider's bearer token.
+      if (!isSafeProductId(productId)) {
+        throw new ReviewLookupError(
+          `Refusing to look up an unsafe product id`
+        )
+      }
+
+      // Function form, so a `$&` or `$1` in the id is never read as a
+      // replacement pattern.
+      const url = endpoint.replace("{productId}", () =>
+        encodeURIComponent(productId)
+      )
 
       let response: Response
       try {
