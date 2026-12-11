@@ -81,7 +81,14 @@ export const contactFormSchema = z.object({
 // --- Newsletter ---
 
 export const newsletterSchema = z.object({
-  email: z.string().email("Invalid email address"),
+  // Same bounds as the contact form's address. An unbounded string reaches a
+  // provider's API, and the CRLF guard matters anywhere a value might be
+  // composed into a header downstream.
+  email: z
+    .string()
+    .email("Invalid email address")
+    .max(254, "Email address is too long")
+    .regex(/^[^\r\n]*$/, "Email address cannot contain line breaks"),
 })
 
 // --- Type exports ---

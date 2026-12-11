@@ -59,12 +59,42 @@ const footerLinks = {
   ],
 }
 
+/**
+ * The accounts the footer can show, in display order. `key` must match a
+ * field of `siteConfig.social`, so adding one here without adding it there is
+ * a type error rather than a silently missing icon.
+ */
+const SOCIAL_ACCOUNTS = [
+  { key: "twitter", label: "Twitter", Icon: IconTwitter },
+  { key: "instagram", label: "Instagram", Icon: IconInstagram },
+  { key: "facebook", label: "Facebook", Icon: IconFacebook },
+  { key: "youtube", label: "YouTube", Icon: IconYouTube },
+  { key: "tiktok", label: "TikTok", Icon: IconTikTok },
+] as const satisfies ReadonlyArray<{
+  key: keyof typeof siteConfig.social
+  label: string
+  Icon: (props: { className?: string }) => React.ReactElement
+}>
+
 export async function Footer() {
   // Legal links come from the published policies, not a hardcoded list. All
   // four policies ship as drafts, so an untouched starter shows no Legal
   // column at all rather than four links to pages that 404 - and a store that
   // publishes two of them gets exactly those two.
   const policies = await policyRepository.list()
+
+  // Social icons come from siteConfig.social, and an account with no URL is
+  // not rendered. They were five `href="#"` links before: present on every
+  // page, pointing nowhere, and the config they were supposed to read already
+  // existed. With nothing configured the whole row is omitted rather than
+  // showing icons that do not go anywhere.
+  const socialLinks = SOCIAL_ACCOUNTS.filter(
+    ({ key }) => siteConfig.social[key].trim() !== ""
+  ).map(({ key, label, Icon }) => ({
+    label,
+    href: siteConfig.social[key],
+    Icon,
+  }))
 
   return (
     <footer className="border-t bg-white">
@@ -154,23 +184,22 @@ export async function Footer() {
               </>
             )}
           </p>
-          <div className="flex items-center gap-4">
-            <a href="#" className="text-muted-foreground transition-colors hover:text-foreground" aria-label="Twitter">
-              <IconTwitter className="h-4 w-4" />
-            </a>
-            <a href="#" className="text-muted-foreground transition-colors hover:text-foreground" aria-label="Instagram">
-              <IconInstagram className="h-4 w-4" />
-            </a>
-            <a href="#" className="text-muted-foreground transition-colors hover:text-foreground" aria-label="Facebook">
-              <IconFacebook className="h-4 w-4" />
-            </a>
-            <a href="#" className="text-muted-foreground transition-colors hover:text-foreground" aria-label="YouTube">
-              <IconYouTube className="h-4 w-4" />
-            </a>
-            <a href="#" className="text-muted-foreground transition-colors hover:text-foreground" aria-label="TikTok">
-              <IconTikTok className="h-4 w-4" />
-            </a>
-          </div>
+          {socialLinks.length > 0 && (
+            <div className="flex items-center gap-4">
+              {socialLinks.map(({ label, href, Icon }) => (
+                <a
+                  key={label}
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-muted-foreground transition-colors hover:text-foreground"
+                  aria-label={label}
+                >
+                  <Icon className="h-4 w-4" />
+                </a>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </footer>

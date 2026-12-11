@@ -41,6 +41,13 @@ const envSchema = z.object({
   /** Where contact-form messages are delivered. */
   CONTACT_INBOX: z.string().email().optional(),
 
+  // Newsletter. Both the key and the endpoint are needed; with either missing
+  // the store has no provider and the signup route answers 503 rather than
+  // thanking someone for subscribing to nothing. See src/lib/newsletter.
+  NEWSLETTER_API_KEY: z.string().optional(),
+  NEWSLETTER_ENDPOINT: z.string().url().optional(),
+  NEWSLETTER_LIST_ID: z.string().optional(),
+
   // How many proxies of your own sit in front of the app. Rate limiting reads
   // x-forwarded-for from the right, since forged hops land on the left; this
   // says how much further left to look. 0 (the default) is right for Vercel
