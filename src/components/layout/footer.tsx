@@ -3,7 +3,7 @@ import { Separator } from "@/components/ui/separator"
 import { LocaleSwitcher } from "@/components/layout/locale-switcher"
 import { siteConfig } from "@/lib/config"
 import { policyRepository } from "@/lib/repositories"
-import { getTranslations } from "next-intl/server"
+import { getLocale, getTranslations } from "next-intl/server"
 
 function IconTwitter({ className }: { className?: string }) {
   return (
@@ -81,11 +81,13 @@ const SOCIAL_ACCOUNTS = [
 
 export async function Footer() {
   const t = await getTranslations()
+  // Safe: every layout that renders the footer declares the locale first.
+  const locale = await getLocale()
   // Legal links come from the published policies, not a hardcoded list. All
   // four policies ship as drafts, so an untouched starter shows no Legal
   // column at all rather than four links to pages that 404 - and a store that
   // publishes two of them gets exactly those two.
-  const policies = await policyRepository.list()
+  const policies = await policyRepository.list(locale)
 
   // Social icons come from siteConfig.social, and an account with no URL is
   // not rendered. They were five `href="#"` links before: present on every

@@ -19,9 +19,11 @@ import { PLACEHOLDER_IMAGE } from "@/lib/constants"
 import { siteConfig } from "@/lib/config"
 import { serializeJsonLd } from "@/lib/json-ld"
 import { getTranslations } from "next-intl/server"
+import { contentAlternates } from "@/lib/content/alternates"
+import { FallbackNotice } from "@/components/content/fallback-notice"
 
 interface PostProps {
-  params: Promise<{ slug: string }>
+  params: Promise<{ locale: string; slug: string }>
 }
 
 export async function generateStaticParams() {
@@ -33,8 +35,8 @@ export async function generateStaticParams() {
 export async function generateMetadata({
   params,
 }: PostProps): Promise<Metadata> {
-  const { slug } = await params
-  const post = await blogRepository.getBySlug(slug)
+  const { locale, slug } = await params
+  const post = await blogRepository.getBySlug(slug, locale)
   // A real 404 before the response commits, not a 200 with a "Not Found"
   // title. Posts are prerendered, so this only matters if dynamicParams is
   // ever turned on here - but the wrong shape is the one that gets copied.
@@ -43,7 +45,10 @@ export async function generateMetadata({
   return {
     title: post.title,
     description: post.excerpt,
-    alternates: { canonical: `/blog/${post.slug}` },
+    alternates: {
+      canonical: `/blog/${post.slug}`,
+      ...contentAlternates(`/blog/${post.slug}`, post.availableLocales),
+    },
     openGraph: {
     title: post.title,
     description: post.excerpt,
@@ -61,8 +66,8 @@ export async function generateMetadata({
 
 export default async function BlogPostPage({ params }: PostProps) {
   const t = await getTranslations()
-  const { slug } = await params
-  const post = await blogRepository.getBySlug(slug)
+  const { locale, slug } = await params
+  const post = await blogRepository.getBySlug(slug, locale)
   if (!post) notFound()
 
   const articleJsonLd = {
@@ -135,6 +140,7 @@ export default async function BlogPostPage({ params }: PostProps) {
           />
         </div>
 
+        <FallbackNotice requested={locale} actual={post.locale} />
         <MarkdownContent className="mt-10">{post.body}</MarkdownContent>
 
         {post.tags.length > 0 && (

@@ -23,6 +23,17 @@ export interface CmsPage {
   body: string
   publishedAt: string
   updatedAt?: string
+  /**
+   * The locale this content is actually written in. When it differs from the
+   * locale that was requested, the reader is seeing a fallback.
+   */
+  locale: string
+  /**
+   * Locales this slug has content for. Only these may be advertised as
+   * hreflang alternates - claiming a translation that does not exist and
+   * serving the default language instead is a duplicate content signal.
+   */
+  availableLocales: string[]
 }
 
 // --- Blog Posts ---
@@ -38,6 +49,17 @@ export interface BlogPost {
   coverImage?: ProductImage
   publishedAt: string
   updatedAt?: string
+  /**
+   * The locale this content is actually written in. When it differs from the
+   * locale that was requested, the reader is seeing a fallback.
+   */
+  locale: string
+  /**
+   * Locales this slug has content for. Only these may be advertised as
+   * hreflang alternates - claiming a translation that does not exist and
+   * serving the default language instead is a duplicate content signal.
+   */
+  availableLocales: string[]
 }
 
 // --- Product ---

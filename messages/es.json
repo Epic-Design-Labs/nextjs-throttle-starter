@@ -313,5 +313,13 @@
     "returnsRefunds": "Devoluciones y reembolsos",
     "privacyPolicy": "Política de privacidad",
     "termsOfService": "Términos del servicio"
+  },
+  "content": {
+    "fallbackTitle": "Sin traducir.",
+    "fallbackBody": "Esta página no tiene versión en {requested}, así que se muestra la de {actual}. Añade junto a ella un archivo con el sufijo {requested} para traducirla. Solo se anuncian a los buscadores los idiomas que tienen contenido."
+  },
+  "about": {
+    "builtBy": "Creada por {name}",
+    "attribution": "Esta plantilla es de uso, modificación y despliegue libres. Si necesitas ayuda para personalizarla, integrar una pasarela de pago o construir algo más complejo, <contact>ponte en contacto</contact> o visita <site>{name}</site>."
   }
 }

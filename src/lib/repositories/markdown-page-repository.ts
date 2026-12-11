@@ -13,11 +13,13 @@ function toPage(doc: MarkdownDoc): CmsPage {
     body: doc.body,
     publishedAt: (d.publishedAt as string) ?? "",
     updatedAt: d.updatedAt as string | undefined,
+    locale: doc.locale,
+    availableLocales: doc.availableLocales,
   }
 }
 
-async function allPages(): Promise<CmsPage[]> {
-  const docs = await loadCollection("pages")
+async function allPages(locale?: string): Promise<CmsPage[]> {
+  const docs = await loadCollection("pages", locale)
   return docs
     .map(toPage)
     .sort(
@@ -27,15 +29,15 @@ async function allPages(): Promise<CmsPage[]> {
 }
 
 export const markdownPageRepository = {
-  async list(): Promise<CmsPage[]> {
-    return allPages()
+  async list(locale?: string): Promise<CmsPage[]> {
+    return allPages(locale)
   },
 
-  async getBySlug(slug: string): Promise<CmsPage | null> {
-    return (await allPages()).find((p) => p.slug === slug) ?? null
+  async getBySlug(slug: string, locale?: string): Promise<CmsPage | null> {
+    return (await allPages(locale)).find((p) => p.slug === slug) ?? null
   },
 
-  async getById(id: string): Promise<CmsPage | null> {
-    return (await allPages()).find((p) => p.id === id) ?? null
+  async getById(id: string, locale?: string): Promise<CmsPage | null> {
+    return (await allPages(locale)).find((p) => p.id === id) ?? null
   },
 }

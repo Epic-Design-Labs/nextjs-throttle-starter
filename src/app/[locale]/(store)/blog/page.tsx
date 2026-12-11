@@ -10,6 +10,7 @@ import { siteConfig } from "@/lib/config"
 import { getTranslations } from "next-intl/server"
 
 interface BlogIndexProps {
+  params: Promise<{ locale: string }>
   searchParams: Promise<{ page?: string }>
 }
 
@@ -28,15 +29,19 @@ export async function generateMetadata({
   }
 }
 
-export default async function BlogIndex({ searchParams }: BlogIndexProps) {
+export default async function BlogIndex({
+  params: routeParams,
+  searchParams,
+}: BlogIndexProps) {
+  const { locale } = await routeParams
   const t = await getTranslations()
   const params = await searchParams
   const page = Number(params.page) || 1
 
-  const { items: posts, pagination } = await blogRepository.list({
-    page,
-    limit: 9,
-  })
+  const { items: posts, pagination } = await blogRepository.list(
+    { page, limit: 9 },
+    locale
+  )
 
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-16 sm:px-6 lg:px-8">

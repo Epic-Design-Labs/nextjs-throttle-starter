@@ -5,6 +5,8 @@ import { MarkdownContent } from "@/components/content/markdown-content"
 import { DraftBadge } from "@/components/content/draft-badge"
 import { policyRepository } from "@/lib/repositories"
 import { renderTokens } from "@/lib/content/tokens"
+import { contentAlternates } from "@/lib/content/alternates"
+import { FallbackNotice } from "@/components/content/fallback-notice"
 
 interface PageProps {
   params: Promise<{ locale: string; slug: string }>
@@ -34,12 +36,14 @@ export async function generateMetadata({
   // the only place early enough.
   setRequestLocale(locale)
 
-  const policy = await policyRepository.getBySlug(slug)
+  const policy = await policyRepository.getBySlug(slug, locale)
   if (!policy) notFound()
 
   return {
     title: policy.title,
     description: policy.description,
+    // Only locales this policy is actually written in.
+    alternates: contentAlternates(`/policies/${policy.slug}`, policy.availableLocales),
     // A draft that is being previewed must never be indexed.
     robots: policy.draft ? { index: false, follow: false } : undefined,
   }
@@ -57,7 +61,7 @@ export default async function PolicyPage({ params }: PageProps) {
   // only sign was a DYNAMIC_SERVER_USAGE digest in the server log.
   setRequestLocale(locale)
 
-  const policy = await policyRepository.getBySlug(slug)
+  const policy = await policyRepository.getBySlug(slug, locale)
   if (!policy) notFound()
 
   return (
@@ -65,6 +69,7 @@ export default async function PolicyPage({ params }: PageProps) {
       {policy.draft && <DraftBadge />}
       <h1 className="text-3xl font-bold tracking-tight">{policy.title}</h1>
       <div className="mt-8">
+        <FallbackNotice requested={locale} actual={policy.locale} />
         <MarkdownContent>{renderTokens(policy.body)}</MarkdownContent>
       </div>
     </div>

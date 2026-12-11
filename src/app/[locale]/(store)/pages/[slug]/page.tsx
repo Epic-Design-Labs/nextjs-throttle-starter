@@ -16,9 +16,11 @@ import { formatDate } from "@/lib/utils"
 import { siteConfig } from "@/lib/config"
 import { serializeJsonLd } from "@/lib/json-ld"
 import { getTranslations } from "next-intl/server"
+import { contentAlternates } from "@/lib/content/alternates"
+import { FallbackNotice } from "@/components/content/fallback-notice"
 
 interface PageProps {
-  params: Promise<{ slug: string }>
+  params: Promise<{ locale: string; slug: string }>
 }
 
 export async function generateStaticParams() {
@@ -29,14 +31,17 @@ export async function generateStaticParams() {
 export async function generateMetadata({
   params,
 }: PageProps): Promise<Metadata> {
-  const { slug } = await params
-  const page = await pageRepository.getBySlug(slug)
+  const { locale, slug } = await params
+  const page = await pageRepository.getBySlug(slug, locale)
   if (!page) return { title: "Not Found" }
 
   return {
     title: page.title,
     description: page.excerpt ?? page.title,
-    alternates: { canonical: `/pages/${page.slug}` },
+    alternates: {
+      canonical: `/pages/${page.slug}`,
+      ...contentAlternates(`/pages/${page.slug}`, page.availableLocales),
+    },
     openGraph: {
     title: page.title,
     description: page.excerpt ?? page.title,
@@ -48,8 +53,8 @@ export async function generateMetadata({
 
 export default async function CmsPageDetail({ params }: PageProps) {
   const t = await getTranslations()
-  const { slug } = await params
-  const page = await pageRepository.getBySlug(slug)
+  const { locale, slug } = await params
+  const page = await pageRepository.getBySlug(slug, locale)
   if (!page) notFound()
 
   return (
@@ -86,6 +91,7 @@ export default async function CmsPageDetail({ params }: PageProps) {
           </p>
         </header>
 
+        <FallbackNotice requested={locale} actual={page.locale} />
         <MarkdownContent className="mt-10">{page.body}</MarkdownContent>
       </article>
     </div>
