@@ -62,6 +62,13 @@ This version has breaking changes — APIs, conventions, and file structure may 
 - **Studio attribution comes from `siteConfig.attribution`.** It used to be
   `epicdesignlabs.com` hardcoded in five places, which every fork inherited.
   One edit changes or removes it everywhere.
+- **The adapter template is where visibility bugs live.** The demo repository
+  filters on status; a real API does not. Every visibility bug this repo has
+  shipped sat in that gap and could not fail a test against the demo data. So
+  `tests/unit/adapter-visibility.test.ts` drives the template against a stub
+  backend that returns drafts, archived rows and unpriced items. Test a change
+  to catalog visibility there, not only against the demo JSON - and note the
+  stub's shape is the API's (`priceFinal`, `status`), not the storefront's.
 - **Security headers and CSP live in `src/proxy.ts`** — Next 16's replacement
   for `middleware.ts`. The CSP is composed: a base policy, a preview-only
   fragment, and a `connectorCsp` array that optional modules register into.
