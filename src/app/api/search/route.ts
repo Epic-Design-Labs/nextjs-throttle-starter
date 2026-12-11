@@ -36,8 +36,9 @@ export async function GET(req: NextRequest) {
         name: product.name,
         slug: product.slug,
         image: product.images[0] ?? null,
-        rating: product.rating,
-        reviewCount: product.reviewCount,
+        // Undefined when unreviewed, and JSON.stringify drops it: the
+        // client renders no stars rather than zero ones.
+        reviews: product.reviews,
         variant: product.variants[0]
           ? {
               price: product.variants[0].price,

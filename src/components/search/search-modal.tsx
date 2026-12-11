@@ -9,7 +9,7 @@ import { Search, X, ArrowRight } from "lucide-react"
 import { StarRating } from "@/components/products/star-rating"
 import { formatVariantPrice } from "@/lib/pricing"
 import { PLACEHOLDER_IMAGE } from "@/lib/constants"
-import type { ProductImage } from "@/types"
+import type { ProductImage, ReviewSummary } from "@/types"
 import { useTranslations } from "next-intl"
 
 /**
@@ -24,8 +24,8 @@ interface QuickResult {
   name: string
   slug: string
   image: ProductImage | null
-  rating: number
-  reviewCount: number
+  /** Absent for an unreviewed product, so no stars are drawn. */
+  reviews?: ReviewSummary
   variant: { price: number; currency: string; unpriced: boolean } | null
 }
 
@@ -220,11 +220,7 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
                       <p className="text-sm font-medium truncate">
                         {product.name}
                       </p>
-                      <StarRating
-                        rating={product.rating}
-                        reviewCount={product.reviewCount}
-                        size="sm"
-                      />
+                      <StarRating summary={product.reviews} size="sm" />
                     </div>
                     <span className="shrink-0 text-sm font-medium">
                       {product.variant && formatVariantPrice(product.variant)}

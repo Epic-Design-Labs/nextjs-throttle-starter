@@ -14,6 +14,7 @@ import type {
   ProductRepository,
   ProductVariant,
   SortOption,
+  ReviewSummary,
 } from "@/types"
 
 /**
@@ -187,6 +188,13 @@ interface ApiProduct {
   images?: { url: string; alt?: string }[]
   categoryIds?: string[]
   brandId?: string
+  /**
+   * Aggregate review score, if your backend keeps one. Both fields or
+   * neither - see `toReviewSummary` below, and read its note before mapping
+   * a provider that scores out of anything other than 5.
+   */
+  ratingAverage?: number | null
+  ratingCount?: number | null
 }
 
 interface ApiList<T> {
@@ -289,12 +297,38 @@ function toProduct(api: ApiProduct): Product {
     // $0 is not.
     status: priced ? toStatus(api.status) : "draft",
     tags: [],
-    rating: 0,
-    reviewCount: 0,
+    reviews: toReviewSummary(api.ratingAverage, api.ratingCount),
     featured: false,
     createdAt: now,
     updatedAt: now,
   }
+}
+
+/**
+ * A backend's aggregate, or undefined.
+ *
+ * This used to be `rating: 0, reviewCount: 0`, and that is the single worst
+ * line this template has shipped: every product in a real store rendered
+ * five empty stars, and the product page published an `aggregateRating` of
+ * zero to Google on every URL. A backend with no review data must produce
+ * NO review data, which is what undefined means.
+ *
+ * Zero is treated as absence, not as a score, because plenty of APIs report
+ * "nothing has reviewed this" as `0 / 0` rather than by omitting the fields.
+ *
+ * SCALE: `ReviewSummary.rating` is 1-5, because that is what the storefront
+ * draws. If your provider scores out of 10 or 100, normalize HERE
+ * (`average / 2`, `average / 20`) rather than teaching the components about
+ * scales - a 9.2 rendered as five stars is a bug nobody reports, because it
+ * looks like a very good product.
+ */
+function toReviewSummary(
+  average?: number | null,
+  count?: number | null
+): ReviewSummary | undefined {
+  if (typeof average !== "number" || typeof count !== "number") return undefined
+  if (!Number.isFinite(average) || count <= 0) return undefined
+  return { rating: average, count }
 }
 
 function emptyPage<T>(pagination?: PaginationParams): PaginatedResult<T> {

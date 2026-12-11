@@ -37,18 +37,23 @@ import { breadcrumbJsonLd } from "@/lib/structured-data"
 import type { Product, Brand, Category } from "@/types"
 import { serializeJsonLd } from "@/lib/json-ld"
 import { useTranslations } from "next-intl"
+import { ProviderReviewSummary } from "@/components/products/provider-review-summary"
+import { aggregateRatingLd } from "@/lib/json-ld"
 
 interface ProductDetailViewProps {
   product: Product
   relatedProducts: Product[]
   brand: Brand | null
   categoryAncestors?: Category[]
+  /** True when a third-party review provider is configured. */
+  hasReviewProvider?: boolean
 }
 
 export function ProductDetailView({
   product,
   relatedProducts,
   brand,
+  hasReviewProvider = false,
   categoryAncestors = [],
 }: ProductDetailViewProps) {
   const t = useTranslations()
@@ -153,11 +158,7 @@ export function ProductDetailView({
     image: product.images.map((img) => img.url),
     sku: selectedVariant.sku,
     brand: brand ? { "@type": "Brand", name: brand.name } : undefined,
-    aggregateRating: {
-      "@type": "AggregateRating",
-      ratingValue: product.rating,
-      reviewCount: product.reviewCount,
-    },
+    aggregateRating: aggregateRatingLd(product.reviews),
     // An unpriced item publishes an Offer WITHOUT a price. Emitting 0 here
     // would put "free" into rich results and Merchant Center, which is a
     // harder mistake to walk back than a missing field.
@@ -215,7 +216,14 @@ export function ProductDetailView({
         {/* Info */}
         <div className="flex flex-col">
           <div>
-            <StarRating rating={product.rating} reviewCount={product.reviewCount} />
+            {/* The catalog's aggregate wins: it is already here and needs
+                no request. The provider lookup is for the store whose
+                reviews the catalog knows nothing about. */}
+            {product.reviews ? (
+              <StarRating summary={product.reviews} />
+            ) : hasReviewProvider ? (
+              <ProviderReviewSummary productId={product.id} />
+            ) : null}
           </div>
 
           <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
