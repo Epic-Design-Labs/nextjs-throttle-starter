@@ -5,6 +5,7 @@ import { productRepository } from "@/lib/repositories"
 import { ProductGrid } from "@/components/products/product-grid"
 import { Pagination } from "@/components/products/pagination"
 import { getTranslations } from "next-intl/server"
+import { TrackSearch } from "@/components/analytics/track-search"
 
 export async function generateMetadata({
   params,
@@ -57,7 +58,9 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
           className="pl-10 text-base"
         />
       </form>
-
+      {hasQuery && results && (
+        <TrackSearch resultCount={results.pagination.total} />
+      )}
       {hasQuery && results && (
         <div className="mt-8">
           {/* The {" "} entries are load-bearing: without them JSX collapses the

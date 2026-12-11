@@ -2,6 +2,7 @@
 
 import { useRouter } from "@/i18n/navigation"
 import { AuthFlow } from "@usethrottle/auth/components"
+import { track } from "@/lib/analytics"
 
 /** Old path -> the view AuthFlow should open on. */
 const VIEW_BY_SEGMENT: Record<string, "signIn" | "signUp" | "forgotPassword" | "resetPassword" | "verifyEmail"> = {
@@ -25,8 +26,14 @@ export function AuthFlowView({ segment }: { segment?: string }) {
         // Hash routing keeps the view in the URL without a server round trip,
         // so a buyer who switches to "create account" can share or reload it.
         routing="hash"
-        afterSignIn={() => router.push("/account")}
-        afterSignUp={() => router.push("/account")}
+        afterSignIn={() => {
+          track({ name: "login" })
+          router.push("/account")
+        }}
+        afterSignUp={() => {
+          track({ name: "sign_up" })
+          router.push("/account")
+        }}
       />
     </div>
   )

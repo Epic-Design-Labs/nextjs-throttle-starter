@@ -326,5 +326,13 @@
   "faq": {
     "intro": "Respuestas a las preguntas más frecuentes sobre nuestros productos, envíos y políticas.",
     "metaDescription": "Preguntas frecuentes sobre pedidos, envíos, devoluciones y más."
+  },
+  "consent": {
+    "title": "Consentimiento de analítica",
+    "description": "Nos gustaría medir cómo se usa esta tienda. No se recopila nada a menos que lo aceptes.",
+    "privacyLink": "Lee nuestra política de privacidad",
+    "accept": "Aceptar",
+    "reject": "Rechazar",
+    "manage": "Gestionar analítica"
   }
 }

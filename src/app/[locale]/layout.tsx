@@ -10,6 +10,8 @@ import { AuthProvider } from "@/components/auth/auth-provider"
 import "@usethrottle/auth/styles.css"
 import "../globals.css"
 import { serializeJsonLd } from "@/lib/json-ld"
+import { AnalyticsScripts } from "@/components/analytics/analytics-scripts"
+import { ConsentBanner } from "@/components/analytics/consent-banner"
 
 const inter = Inter({
   variable: "--font-inter",
@@ -89,9 +91,13 @@ export default async function RootLayout({
         <AuthProvider>
           <NextIntlClientProvider messages={messages}>
             {children}
+            {/* Both render nothing when no provider is configured, which is
+                the starter's default: no banner, no script, no events. */}
+            <ConsentBanner />
           </NextIntlClientProvider>
         </AuthProvider>
         <Toaster position="bottom-right" />
+        <AnalyticsScripts />
       </body>
     </html>
   )

@@ -178,6 +178,27 @@ This version has breaking changes — APIs, conventions, and file structure may 
   frontmatter, or strip `/*...*/` and `//...` before matching - see `code()`
   in `tests/unit/trust-claims.test.ts`.
 
+- **Nothing is measured without permission, and the default is no
+  analytics at all.** `src/lib/analytics/` is env-gated like the mailer and
+  the reviews module, so an untouched fork runs no provider, loads no script
+  and shows no cookie banner - a consent notice on a site that sets no
+  cookies trains people to dismiss the real ones. With a provider
+  configured, consent defaults to DENIED and `track()` drops events until the
+  visitor agrees; they are never queued and flushed on acceptance, which
+  would mean collecting the behaviour first and asking second. The provider's
+  SCRIPT is injected only after consent, because a tag that loads early and
+  is told about consent later has already set its cookie. Both checks live in
+  `track()`, not at the ten call sites.
+
+- **The event type is a closed union, and that is what keeps PII out.** The
+  old module took `trackEvent(name: string, properties?: Record<string,
+  unknown>)` and shipped a `search` event carrying the raw query - shoppers
+  type names, emails and order numbers into a search box, and that went to a
+  third party from a field nobody thinks of as a form. Only `resultCount`
+  leaves now, the event has no field for the text, and `<TrackSearch />`
+  takes no query prop so a call site cannot pass one. Money reaches the
+  provider edge in minor units and is converted once, there.
+
 - **The starter backlog is kept outside this repo.** Findings distilled from
   client builds live in the team's internal notes, not in `docs/` - this
   repository is public, so nothing here may name a client, their domain, their

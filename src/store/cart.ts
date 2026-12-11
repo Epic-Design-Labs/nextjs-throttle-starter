@@ -3,6 +3,8 @@
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
 import type { CartItem, ProductImage } from "@/types"
+import { track } from "@/lib/analytics"
+import { siteConfig } from "@/lib/config"
 
 export interface AppliedDiscountState {
   code: string
@@ -279,13 +281,30 @@ export const useCartStore = create<CartState>()(
         }
         set((state) => ({ items: [...state.items, newItem] }))
 
+        track({
+          name: "add_to_cart",
+          productId: item.productId,
+          variantId: item.variantId,
+          quantity,
+          price: item.price,
+          currency: siteConfig.currency,
+        })
+
         runSync("add", set, () => syncAdd(item.variantId, quantity, get, set))
       },
 
       removeItem: (variantId) => {
+        const removed = get().items.find((i) => i.variantId === variantId)
         set((state) => ({
           items: state.items.filter((i) => i.variantId !== variantId),
         }))
+        if (removed) {
+          track({
+            name: "remove_from_cart",
+            productId: removed.productId,
+            variantId,
+          })
+        }
         runSync("remove", set, () => syncRemove(variantId, get, set))
       },
 

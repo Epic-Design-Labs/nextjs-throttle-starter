@@ -22,6 +22,7 @@ import { isLocalized } from "@/i18n/not-localized"
  */
 
 import type { CspDirectives } from "@/lib/csp-types"
+import { analyticsCsp } from "@/lib/analytics/csp"
 import { reviewsCsp } from "@/lib/reviews/csp"
 
 /**
@@ -76,7 +77,7 @@ const previewCsp: CspDirectives = {
  * The module contract: self-contained, env-gated, exports its own CSP
  * fragment, and ships a note saying how to remove it.
  */
-const connectorCsp: CspDirectives[] = [reviewsCsp()]
+const connectorCsp: CspDirectives[] = [reviewsCsp(), analyticsCsp()]
 
 /** Merge fragments into the base policy, de-duplicating each directive. */
 function composeCsp(...fragments: CspDirectives[]): string {

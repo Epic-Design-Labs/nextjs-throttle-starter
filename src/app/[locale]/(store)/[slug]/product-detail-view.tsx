@@ -39,6 +39,8 @@ import { serializeJsonLd } from "@/lib/json-ld"
 import { useTranslations } from "next-intl"
 import { ProviderReviewSummary } from "@/components/products/provider-review-summary"
 import { aggregateRatingLd } from "@/lib/json-ld"
+import { track } from "@/lib/analytics"
+import { siteConfig } from "@/lib/config"
 
 interface ProductDetailViewProps {
   product: Product
@@ -73,6 +75,18 @@ export function ProductDetailView({
   const [mounted, setMounted] = useState(false)
   useEffect(() => setMounted(true), [])
   const isWishlisted = mounted && wishlistItems.some((i) => i.productId === product.id)
+
+  // Keyed on the product, not the selected variant: switching colour is not
+  // a second product view, and counting it as one inflates every view count
+  // on a catalog with variants.
+  useEffect(() => {
+    track({
+      name: "view_product",
+      productId: product.id,
+      price: product.variants[0]?.price ?? 0,
+      currency: product.variants[0]?.currency ?? siteConfig.currency,
+    })
+  }, [product.id, product.variants])
 
   // Track recently viewed
   useEffect(() => {

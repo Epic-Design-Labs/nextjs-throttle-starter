@@ -3,6 +3,7 @@
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
 import type { ProductImage } from "@/types"
+import { track } from "@/lib/analytics"
 
 export interface WishlistItem {
   productId: string
@@ -30,12 +31,21 @@ export const useWishlistStore = create<WishlistState>()(
       items: [],
 
       addItem: (item) => {
+        // Only when it is genuinely new: re-adding something already saved
+        // is not a second act of interest, and counting it as one quietly
+        // inflates the number.
+        const alreadySaved = get().items.some(
+          (i) => i.productId === item.productId
+        )
         set((state) => {
           if (state.items.some((i) => i.productId === item.productId)) {
             return state
           }
           return { items: [...state.items, item] }
         })
+        if (!alreadySaved) {
+          track({ name: "add_to_wishlist", productId: item.productId })
+        }
       },
 
       removeItem: (productId) => {

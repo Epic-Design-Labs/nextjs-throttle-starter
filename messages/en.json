@@ -326,5 +326,13 @@
   "faq": {
     "intro": "Answers to common questions about our products, shipping and policies.",
     "metaDescription": "Frequently asked questions about orders, shipping, returns and more."
+  },
+  "consent": {
+    "title": "Analytics consent",
+    "description": "We would like to measure how this store is used. Nothing is collected unless you agree.",
+    "privacyLink": "Read our privacy policy",
+    "accept": "Accept",
+    "reject": "Reject",
+    "manage": "Manage analytics"
   }
 }
