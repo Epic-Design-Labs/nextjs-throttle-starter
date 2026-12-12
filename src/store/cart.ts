@@ -19,6 +19,10 @@ interface CartState {
   externalId: string
   /** Throttle cart UUID. Created on the first add-to-cart. */
   throttleCartId: string | null
+  /** Proof this browser owns `throttleCartId`, minted server-side when the
+   *  cart was created. Sent at checkout; without it the server ignores the
+   *  cart id and builds a fresh cart rather than reusing someone's. */
+  throttleCartToken: string | null
   items: CartItem[]
   /** Local variantId → Throttle line-item id. Populated when adds settle. */
   throttleItemIds: Record<string, string>
@@ -111,8 +115,11 @@ async function ensureCartId(get: () => CartState, set: SetState): Promise<string
       payload?.error?.message ?? "Failed to create Throttle cart."
     )
   }
-  const { cart } = (await res.json()) as { cart: { id: string } }
-  set({ throttleCartId: cart.id })
+  const { cart, cartToken } = (await res.json()) as {
+    cart: { id: string }
+    cartToken?: string | null
+  }
+  set({ throttleCartId: cart.id, throttleCartToken: cartToken ?? null })
   return cart.id
 }
 
@@ -232,6 +239,7 @@ export const useCartStore = create<CartState>()(
     (set, get) => ({
       externalId: makeExternalId(),
       throttleCartId: null,
+      throttleCartToken: null,
       items: [],
       throttleItemIds: {},
       appliedDiscount: null,
@@ -330,6 +338,9 @@ export const useCartStore = create<CartState>()(
         set({
           items: [],
           throttleCartId: null,
+          // Dropped with the cart it proves. A token left behind would be
+          // offered for whatever cart id came next.
+          throttleCartToken: null,
           throttleItemIds: {},
           appliedDiscount: null,
           externalId: makeExternalId(),
@@ -352,7 +363,10 @@ export const useCartStore = create<CartState>()(
           body: JSON.stringify({ externalId }),
         })
         if (!createRes.ok) throw new Error("Failed to recreate cart.")
-        const { cart } = (await createRes.json()) as { cart: { id: string } }
+        const { cart, cartToken } = (await createRes.json()) as {
+          cart: { id: string }
+          cartToken?: string | null
+        }
         const throttleItemIds: Record<string, string> = {}
         for (const item of items) {
           const r = await fetch(`/api/throttle/cart/${cart.id}/items`, {
@@ -372,6 +386,7 @@ export const useCartStore = create<CartState>()(
         // against a fully populated cart.
         set({
           throttleCartId: cart.id,
+          throttleCartToken: cartToken ?? null,
           throttleItemIds,
           externalId,
           appliedDiscount: null,
@@ -444,6 +459,7 @@ export const useCartStore = create<CartState>()(
       partialize: (state) => ({
         externalId: state.externalId,
         throttleCartId: state.throttleCartId,
+        throttleCartToken: state.throttleCartToken,
         items: state.items,
         throttleItemIds: state.throttleItemIds,
         appliedDiscount: state.appliedDiscount,

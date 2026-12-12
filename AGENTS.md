@@ -235,6 +235,21 @@ This version has breaking changes — APIs, conventions, and file structure may 
   choice. Consent that cannot be withdrawn as easily as it was given is not
   meaningfully consent.
 
+- **Never sign an identifier the client supplied.** The checkout route took
+  whatever `throttleCartId` the request body carried, reused that cart, wrote
+  the request's shipping address onto it, and - once the guest confirmation
+  existed - minted a token attesting the requester had been checking it out.
+  Anyone who learned a stranger's open cart id could therefore steer that
+  cart and be handed a token that opened the resulting order. A token over a
+  client-supplied id attests to nothing. `src/lib/orders/cart-ownership.ts`
+  is the proof: minted server-side in `POST /api/throttle/cart`, the one
+  moment the server knows whose cart it is, and required before the checkout
+  route will reuse a cart id. Unproven, the id is DROPPED and a fresh cart is
+  built - so naming someone else's cart gets you your own new one, and
+  expiry degrades to a new cart rather than a failed checkout. The two token
+  purposes derive separate keys through `deriveSigningKey()`, so neither can
+  forge the other.
+
 - **A guest's confirmation is proved by a signed token, and the token binds
   the CART.** `/checkout/success?order_id=ORD-123` is a plain URL; serving
   line items, an address and a total on the strength of an order id is an

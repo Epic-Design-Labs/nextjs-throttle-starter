@@ -84,6 +84,7 @@ export default function CheckoutPage() {
   const router = useRouter()
   const items = useCartStore((s) => s.items)
   const throttleCartId = useCartStore((s) => s.throttleCartId)
+  const throttleCartToken = useCartStore((s) => s.throttleCartToken)
   const getSubtotal = useCartStore((s) => s.getSubtotal)
   const clearCart = useCartStore((s) => s.clearCart)
   const recreateCart = useCartStore((s) => s.recreateCart)
@@ -368,6 +369,7 @@ export default function CheckoutPage() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           throttleCartId: throttleCartId ?? undefined,
+          throttleCartToken: throttleCartToken ?? undefined,
           items,
           customer: {
             email: form.email,

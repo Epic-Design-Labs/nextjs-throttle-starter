@@ -1,7 +1,8 @@
 import "server-only"
 
-import { createHmac, hkdfSync, timingSafeEqual } from "node:crypto"
+import { createHmac, timingSafeEqual } from "node:crypto"
 import { env } from "@/lib/env"
+import { deriveSigningKey } from "./signing"
 
 /**
  * A signed, cart-bound confirmation token, so a guest can see the order they
@@ -60,21 +61,7 @@ export class ConfirmationTokenError extends Error {
  * or to no signature at all.
  */
 export function getSigningKey(): Buffer | null {
-  const explicit = env.GUEST_ORDER_TOKEN_SECRET?.trim()
-  if (explicit) return Buffer.from(explicit, "utf8")
-
-  const apiKey = env.THROTTLE_API_KEY?.trim()
-  if (!apiKey) return null
-
-  return Buffer.from(
-    hkdfSync(
-      "sha256",
-      Buffer.from(apiKey, "utf8"),
-      Buffer.alloc(0),
-      Buffer.from("nextjs-throttle-starter/guest-order-confirmation/v1", "utf8"),
-      32
-    )
-  )
+  return deriveSigningKey("guest-order-confirmation/v1")
 }
 
 /** Whether this store can issue confirmation tokens at all. */
