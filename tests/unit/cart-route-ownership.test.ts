@@ -312,9 +312,9 @@ describe("a cart id in the URL is not permission to use that cart", () => {
     let guards = 0
     for (const path of ROUTES) {
       const src = code(path)
-      expect(src).toMatch(/requireCartOwnership\(/)
+      expect(src).toMatch(/guardCartRequest\(/)
       handlers += (src.match(/^export async function [A-Z]+\(/gm) ?? []).length
-      guards += (src.match(/requireCartOwnership\(req,\s*cartId\)/g) ?? []).length
+      guards += (src.match(/guardCartRequest\(req,\s*cartId\)/g) ?? []).length
     }
     expect(handlers).toBe(HANDLERS.length)
     expect(guards).toBe(handlers)
@@ -323,7 +323,7 @@ describe("a cart id in the URL is not permission to use that cart", () => {
   it("guards before the backend call in the source, not after", () => {
     for (const path of ROUTES) {
       const src = code(path)
-      const firstGuard = src.indexOf("requireCartOwnership(req")
+      const firstGuard = src.indexOf("guardCartRequest(req")
       // Every `await <something>(cartId` in these files is a backend call.
       const firstBackend = src.search(/await \w+\(\s*cartId/)
       expect(firstGuard).toBeGreaterThan(-1)

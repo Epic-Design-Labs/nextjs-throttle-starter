@@ -293,3 +293,49 @@ describe("eviction prefers the clients with the least to lose", () => {
     expect(checkRateLimit(partway, opts).ok).toBe(false)
   })
 })
+
+describe("one map, limits that are not all the same", () => {
+  /**
+   * Every scope in this app shares one bucket map, and their limits differ by
+   * a lot: 5 for the contact form and the newsletter, 20 for a cart ownership
+   * refusal, 30 for cart creation, 120 for work on a proven cart.
+   *
+   * Eviction escalates by count, and its one rule is that a bucket which is
+   * ALREADY limited is never evicted - resetting a blocked client is the
+   * bypass the whole design exists to avoid. That rule has to be read against
+   * the limit the bucket was created with. Read against the limit of
+   * whichever caller happened to trigger the sweep, a request on the
+   * highest-limit scope sweeps away blocked clients of every lower one.
+   */
+  it("never evicts a blocked client just because another scope has a bigger limit", async () => {
+    const { checkRateLimit, MAX_BUCKETS, resetRateLimitsForTests: reset } =
+      await import("@/lib/http/rate-limit")
+    reset()
+
+    const WINDOW_MS = 60_000
+    const SMALL = { limit: 5, windowMs: WINDOW_MS }
+    const BIG = { limit: 120, windowMs: WINDOW_MS }
+
+    // A client of the small-limit scope who has spent their allowance.
+    for (let i = 0; i < SMALL.limit; i++) {
+      checkRateLimit("contact:blocked-client", SMALL)
+    }
+    expect(checkRateLimit("contact:blocked-client", SMALL).ok).toBe(false)
+
+    // Fill the map with buckets whose counts sit above the small limit but
+    // below the big one - the band the escalating sweep walks through.
+    for (let i = 0; i < MAX_BUCKETS; i++) {
+      const key = `cart:filler-${i}`
+      for (let n = 0; n < 6; n++) checkRateLimit(key, BIG)
+    }
+
+    // A newcomer on the BIG scope forces a sweep.
+    checkRateLimit("cart:newcomer", BIG)
+
+    // The blocked small-scope client must still be blocked. If the sweep
+    // dropped their bucket they are handed a fresh allowance, which is the
+    // bypass.
+    expect(checkRateLimit("contact:blocked-client", SMALL).ok).toBe(false)
+    reset()
+  })
+})
