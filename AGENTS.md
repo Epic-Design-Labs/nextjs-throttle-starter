@@ -273,6 +273,50 @@ This version has breaking changes — APIs, conventions, and file structure may 
   the order number without the line items, which is the view a guest had
   before any of this and is why the itemised receipt is emailed.
 
+- **Every route that takes a cart id in its path checks ownership first.**
+  The id is a bearer name sitting in a URL, so `/api/throttle/cart/[cartId]/`
+  items, discount and shipping-tax let anyone who learned a stranger's cart
+  id add lines to it, change quantities, burn a single-use discount code, or
+  drive its shipping quote. `requireCartOwnership()` in
+  `src/lib/orders/cart-guard.ts` is the one place that decides, for the same
+  reason the consent check lives inside `track()`: a handler added later that
+  forgets the line is the bug, and six copies of a check drift. It runs
+  BEFORE any backend call - not only so an unauthorised request costs
+  nothing, but because a check that ran after the lookup would answer 404 for
+  an invented cart id and something else for a real one, which is an
+  enumeration oracle with a refusal wrapped around it. Every refusal is the
+  same 403 with the same sentence. There is deliberately no "unconfigured"
+  branch: these routes already 503 without `THROTTLE_API_KEY` and
+  `deriveSigningKey` falls back to it, so a reachable cart route can always
+  sign, and the guard cannot degrade into waving everything through.
+
+- **An unprovable cart is rebuilt, never refused to the shopper.** A cart
+  persisted before ownership tokens existed, or one whose token aged out,
+  would otherwise 403 on every action and strand a real buyer. The store
+  treats 403 `cart_not_owned` exactly like a converted or missing cart -
+  `isCartUnusableError()` in `src/store/cart.ts`, exported so the checkout
+  page uses the same rule rather than a second copy of the list - and
+  rebuilds from the local items. Same degradation as the checkout route:
+  naming a cart you cannot prove gets you a new one of your own. The trap
+  inside the rebuild is that `recreateCart()` must send the token it just
+  minted, not `get().throttleCartToken`, which still holds the OLD cart's
+  token until the swap at the end; sending that one fails ownership on every
+  line and leaves the buyer with an empty server cart and no error. The
+  checkout page has the same trap in its retry, and reads the token from
+  `useCartStore.getState()` at call time instead of the effect's closure.
+
+- **The proof travels in a header, and the header name has one home.**
+  `CART_TOKEN_HEADER` in `src/lib/orders/cart-token-header.ts` is the only
+  module in `src/lib/orders/` that is NOT `server-only`, because the browser
+  store and the checkout page import it too. Two string literals would drift,
+  the proof would stop being sent, and every shopper would be silently
+  rebuilt into a fresh cart on every action - no error anywhere. A header
+  rather than the URL for the usual reason, and rather than a body because
+  two of these handlers are DELETEs. It falls out of this that the cart
+  routes can no longer be driven cross-site: a form post cannot set a custom
+  header and an XHR that tries is preflighted. Ownership proof is also the
+  CSRF defence.
+
 - **The starter backlog is kept outside this repo.** Findings distilled from
   client builds live in the team's internal notes, not in `docs/` - this
   repository is public, so nothing here may name a client, their domain, their

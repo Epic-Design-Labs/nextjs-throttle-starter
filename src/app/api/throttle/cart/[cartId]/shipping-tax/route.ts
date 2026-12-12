@@ -7,6 +7,7 @@ import {
   selectShippingMethod,
 } from "@/lib/throttle/shipping-tax"
 import { requireUuid } from "@/lib/http/validate"
+import { requireCartOwnership } from "@/lib/orders/cart-guard"
 
 const AddressSchema = z.object({
   firstName: z.string().optional(),
@@ -50,6 +51,10 @@ export async function POST(
   const { cartId: rawCartId } = await params
   const cartId = requireUuid(rawCartId, "cartId")
   if (cartId instanceof NextResponse) return cartId
+  // Before any backend call: an unproven id must cost nothing and must not
+  // reveal whether the cart is real.
+  const denied = requireCartOwnership(req, cartId)
+  if (denied) return denied
 
   let body: unknown
   try {
@@ -101,6 +106,10 @@ export async function PATCH(
   const { cartId: rawCartId } = await params
   const cartId = requireUuid(rawCartId, "cartId")
   if (cartId instanceof NextResponse) return cartId
+  // Before any backend call: an unproven id must cost nothing and must not
+  // reveal whether the cart is real.
+  const denied = requireCartOwnership(req, cartId)
+  if (denied) return denied
 
   let body: unknown
   try {

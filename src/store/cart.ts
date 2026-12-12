@@ -5,6 +5,7 @@ import { persist } from "zustand/middleware"
 import type { CartItem, ProductImage } from "@/types"
 import { track } from "@/lib/analytics"
 import { siteConfig } from "@/lib/config"
+import { cartTokenHeaders } from "@/lib/orders/cart-token-header"
 
 export interface AppliedDiscountState {
   code: string
@@ -79,22 +80,34 @@ function enqueueSync<T>(task: () => Promise<T>): Promise<T> {
 }
 
 /**
- * A persisted throttleCartId can become unusable in two ways:
+ * A persisted throttleCartId can become unusable in three ways:
  *   • 409 `cart_not_open` — the cart was converted to an order (e.g. a prior
  *     checkout that converted it but never ran clearCart()).
  *   • 404 — the cart no longer exists for the active store (e.g. after the
  *     Throttle API key was switched to a different environment, orphaning a
  *     cart that lived in the old one).
- * Both are recovered the same way: rebuild a fresh cart from local items.
+ *   • 403 `cart_not_owned` — we cannot prove this cart is ours: a cart
+ *     persisted before ownership tokens existed, or one whose token has
+ *     aged out. The server will not touch it on our say-so.
+ * All three are recovered the same way: rebuild a fresh cart from local
+ * items. That is what keeps the ownership rule from stranding a shopper —
+ * naming a cart we cannot prove gets us a new one of our own, never a dead
+ * cart and an error toast.
+ *
+ * Exported because the checkout page needs the same rule; two copies of it
+ * drift, and the copy that forgets a case is the one that strands someone
+ * mid-checkout.
  */
-function isCartUnusableError(
+export function isCartUnusableError(
   status: number,
   payload: { error?: { code?: string } } | null
 ): boolean {
   return (
+    status === 403 ||
     status === 404 ||
     status === 409 ||
-    payload?.error?.code === "cart_not_open"
+    payload?.error?.code === "cart_not_open" ||
+    payload?.error?.code === "cart_not_owned"
   )
 }
 
@@ -141,7 +154,10 @@ async function syncAdd(
   // product catalog so the client can't tamper with pricing.
   const res = await fetch(`/api/throttle/cart/${cartId}/items`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: {
+      "content-type": "application/json",
+      ...cartTokenHeaders(get().throttleCartToken),
+    },
     body: JSON.stringify({ variantId, quantity }),
   })
   if (!res.ok) {
@@ -173,13 +189,22 @@ async function syncUpdate(
   if (!cartId || !itemId) return
   const res = await fetch(`/api/throttle/cart/${cartId}/items/${itemId}`, {
     method: "PATCH",
-    headers: { "content-type": "application/json" },
+    headers: {
+      "content-type": "application/json",
+      ...cartTokenHeaders(get().throttleCartToken),
+    },
     body: JSON.stringify({ quantity }),
   })
   if (!res.ok) {
     const payload = (await res.json().catch(() => null)) as
-      | { error?: { message?: string } }
+      | { error?: { code?: string; message?: string } }
       | null
+    // The local items already carry the new quantity, so a rebuild lands on
+    // exactly the state the buyer just asked for.
+    if (isCartUnusableError(res.status, payload)) {
+      await get().recreateCart()
+      return
+    }
     throw new Error(payload?.error?.message ?? "Failed to update quantity.")
   }
 }
@@ -194,11 +219,19 @@ async function syncRemove(
   if (!cartId || !itemId) return
   const res = await fetch(`/api/throttle/cart/${cartId}/items/${itemId}`, {
     method: "DELETE",
+    headers: cartTokenHeaders(get().throttleCartToken),
   })
+  // A 404 here is the line item already being gone, which is the outcome we
+  // wanted - not an unusable cart, so it is handled before that check.
   if (!res.ok && res.status !== 404) {
     const payload = (await res.json().catch(() => null)) as
-      | { error?: { message?: string } }
+      | { error?: { code?: string; message?: string } }
       | null
+    if (isCartUnusableError(res.status, payload)) {
+      // The item is already out of local items, so the rebuilt cart omits it.
+      await get().recreateCart()
+      return
+    }
     throw new Error(payload?.error?.message ?? "Failed to remove item.")
   }
   set((state) => {
@@ -371,7 +404,14 @@ export const useCartStore = create<CartState>()(
         for (const item of items) {
           const r = await fetch(`/api/throttle/cart/${cart.id}/items`, {
             method: "POST",
-            headers: { "content-type": "application/json" },
+            // The token just minted for THIS cart, not get().throttleCartToken
+            // - the store still holds the old cart's token until the swap at
+            // the end of this function, and sending it would fail ownership
+            // on every line of the rebuild.
+            headers: {
+              "content-type": "application/json",
+              ...cartTokenHeaders(cartToken),
+            },
             body: JSON.stringify({
               variantId: item.variantId,
               quantity: item.quantity,
@@ -396,19 +436,40 @@ export const useCartStore = create<CartState>()(
       },
 
       applyDiscountCode: async (code) => {
-        const cartId = await ensureCartId(get, set)
-        const res = await fetch(`/api/throttle/cart/${cartId}/discount`, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ code }),
-        })
+        const post = (cartId: string) =>
+          fetch(`/api/throttle/cart/${cartId}/discount`, {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              // Read at call time: the retry below runs against a cart
+              // recreateCart() has only just made.
+              ...cartTokenHeaders(get().throttleCartToken),
+            },
+            body: JSON.stringify({ code }),
+          })
+
+        let res = await post(await ensureCartId(get, set))
         if (!res.ok) {
           const payload = (await res.json().catch(() => null)) as
-            | { error?: { message?: string } }
+            | { error?: { code?: string; message?: string } }
             | null
-          throw new Error(
-            payload?.error?.message ?? "Could not apply discount."
-          )
+          // Same rule as the item syncs: a cart we cannot prove, or one that
+          // is gone, is rebuilt rather than surfaced as a toast the buyer
+          // cannot act on. Retried once, so a genuinely bad code still
+          // reports as a bad code.
+          if (isCartUnusableError(res.status, payload)) {
+            res = await post(await get().recreateCart())
+          }
+          if (!res.ok) {
+            const retryPayload = (await res.json().catch(() => null)) as
+              | { error?: { message?: string } }
+              | null
+            throw new Error(
+              retryPayload?.error?.message ??
+                payload?.error?.message ??
+                "Could not apply discount."
+            )
+          }
         }
         const { discount } = (await res.json()) as {
           discount: AppliedDiscountState | null
@@ -424,14 +485,20 @@ export const useCartStore = create<CartState>()(
         }
         const res = await fetch(`/api/throttle/cart/${cartId}/discount`, {
           method: "DELETE",
+          headers: cartTokenHeaders(get().throttleCartToken),
         })
         if (!res.ok) {
           const payload = (await res.json().catch(() => null)) as
-            | { error?: { message?: string } }
+            | { error?: { code?: string; message?: string } }
             | null
-          throw new Error(
-            payload?.error?.message ?? "Could not remove discount."
-          )
+          // A cart we cannot use has no discount on it to strip, and the
+          // rebuild starts clean, so the buyer's intent is already met.
+          if (!isCartUnusableError(res.status, payload)) {
+            throw new Error(
+              payload?.error?.message ?? "Could not remove discount."
+            )
+          }
+          await get().recreateCart()
         }
         set({ appliedDiscount: null })
       },

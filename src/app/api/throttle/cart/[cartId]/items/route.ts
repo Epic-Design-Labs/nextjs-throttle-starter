@@ -3,6 +3,7 @@ import { z } from "zod"
 import { env } from "@/lib/env"
 import { ThrottleApiError, addCartItem } from "@/lib/throttle"
 import { requireUuid } from "@/lib/http/validate"
+import { requireCartOwnership } from "@/lib/orders/cart-guard"
 import { RepriceError, repriceLine } from "@/lib/checkout/reprice"
 
 // Price and display name come from the server-side catalog, NEVER from
@@ -30,6 +31,10 @@ export async function POST(
   // redirect the upstream call into another endpoint.
   const cartId = requireUuid(rawCartId, "cartId")
   if (cartId instanceof NextResponse) return cartId
+  // Before any backend call: an unproven id must cost nothing and must not
+  // reveal whether the cart is real.
+  const denied = requireCartOwnership(req, cartId)
+  if (denied) return denied
 
   let body: unknown
   try {
