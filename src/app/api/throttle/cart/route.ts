@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server"
 import { z } from "zod"
 import { env } from "@/lib/env"
 import { ThrottleApiError, createCart } from "@/lib/throttle"
+import { mintCartToken } from "@/lib/orders/cart-ownership"
 
 const BodySchema = z
   .object({
@@ -43,7 +44,13 @@ export async function POST(req: NextRequest) {
 
   try {
     const cart = await createCart(parsed.data ?? {})
-    return NextResponse.json({ cart }, { status: 201 })
+    // The one moment the server knows whose cart this is. Without this the
+    // cart id is just a name, and anyone who learns a stranger's can steer
+    // that cart at checkout.
+    return NextResponse.json(
+      { cart, cartToken: mintCartToken(cart.id) },
+      { status: 201 }
+    )
   } catch (error) {
     if (error instanceof ThrottleApiError) {
       return NextResponse.json(

@@ -139,7 +139,8 @@
     "discountCode": "Discount code",
     "removeDiscountCode": "Remove discount code",
     "shippingTaxAtCheckout": "Shipping and tax are calculated at checkout.",
-    "metaDescription": "Review your shopping cart."
+    "metaDescription": "Review your shopping cart.",
+    "free": "Free"
   },
   "wishlist": {
     "title": "Wishlist",
@@ -243,7 +244,10 @@
     "selectState": "Select a state",
     "shippingMethod": "Shipping method",
     "orderReference": "Order reference",
-    "tax": "Tax"
+    "tax": "Tax",
+    "confirmedBlurb": "Your order has been confirmed. We will send you an email with tracking details once it ships.",
+    "loadingOrder": "Loading order…",
+    "guestReceiptNote": "Your receipt is on its way by email. Sign in with the address you used to see the full order."
   },
   "contact": {
     "title": "Contact Us",

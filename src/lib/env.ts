@@ -13,6 +13,12 @@ const envSchema = z.object({
   THROTTLE_API_KEY: z.string().startsWith("sk_").optional(),
   THROTTLE_STORE_ID: z.string().uuid().optional(),
   THROTTLE_WEBHOOK_SECRET: z.string().optional(),
+
+  // Signs the guest order-confirmation token. Optional: derived from
+  // THROTTLE_API_KEY with HKDF when unset, and the feature is simply absent
+  // when there is neither.
+  GUEST_ORDER_TOKEN_SECRET: z.string().min(32).optional(),
+  GUEST_ORDER_TOKEN_TTL_SECONDS: z.string().optional(),
   THROTTLE_API_BASE_URL: z
     .string()
     .url()

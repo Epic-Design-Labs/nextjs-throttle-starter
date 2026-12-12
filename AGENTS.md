@@ -235,6 +235,44 @@ This version has breaking changes — APIs, conventions, and file structure may 
   choice. Consent that cannot be withdrawn as easily as it was given is not
   meaningfully consent.
 
+- **Never sign an identifier the client supplied.** The checkout route took
+  whatever `throttleCartId` the request body carried, reused that cart, wrote
+  the request's shipping address onto it, and - once the guest confirmation
+  existed - minted a token attesting the requester had been checking it out.
+  Anyone who learned a stranger's open cart id could therefore steer that
+  cart and be handed a token that opened the resulting order. A token over a
+  client-supplied id attests to nothing. `src/lib/orders/cart-ownership.ts`
+  is the proof: minted server-side in `POST /api/throttle/cart`, the one
+  moment the server knows whose cart it is, and required before the checkout
+  route will reuse a cart id. Unproven, the id is DROPPED and a fresh cart is
+  built - so naming someone else's cart gets you your own new one, and
+  expiry degrades to a new cart rather than a failed checkout. The two token
+  purposes derive separate keys through `deriveSigningKey()`, so neither can
+  forge the other.
+
+- **A guest's confirmation is proved by a signed token, and the token binds
+  the CART.** `/checkout/success?order_id=ORD-123` is a plain URL; serving
+  line items, an address and a total on the strength of an order id is an
+  IDOR with a confirmation screen around it. The cart is what is signed
+  because of when each id exists: the server mints the token while creating
+  the checkout session, when it knows the cart but the order does not exist
+  yet - the order id arrives in the browser later, from the payment embed.
+  Redemption fetches the order server-side and hands it over only if
+  `order.cartId` matches the signed one, so a guessed order id opens nothing
+  and a real buyer's token opens only their own. Both failures answer with
+  the SAME 403: "that order exists but is not yours" is the sentence an
+  enumeration attempt is looking for. No signing key means the feature is
+  absent - no token, a 503, and the un-itemised confirmation - never an
+  unsigned or constant-key fallback.
+
+- **The token never goes in a URL.** It is held in sessionStorage and posted
+  in a request body. A credential in a query string is in the history, in
+  `document.referrer` on the next navigation, in every proxy log on the way,
+  and in whatever the buyer pastes into a support chat. The cost is that it
+  does not survive the tab: a bookmarked confirmation opened tomorrow shows
+  the order number without the line items, which is the view a guest had
+  before any of this and is why the itemised receipt is emailed.
+
 - **The starter backlog is kept outside this repo.** Findings distilled from
   client builds live in the team's internal notes, not in `docs/` - this
   repository is public, so nothing here may name a client, their domain, their

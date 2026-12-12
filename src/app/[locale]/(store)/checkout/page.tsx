@@ -28,6 +28,10 @@ import { useAddresses, useCustomer } from "@/hooks/use-throttle-account"
 import { useTranslations } from "next-intl"
 import { track } from "@/lib/analytics"
 import { siteConfig } from "@/lib/config"
+import {
+  stashConfirmationToken,
+  bindTokenToOrder,
+} from "@/lib/orders/confirmation-handoff"
 
 const CHECKOUT_BASE_URL =
   process.env.NEXT_PUBLIC_THROTTLE_CHECKOUT_URL ?? "https://checkout.usethrottle.dev"
@@ -80,6 +84,7 @@ export default function CheckoutPage() {
   const router = useRouter()
   const items = useCartStore((s) => s.items)
   const throttleCartId = useCartStore((s) => s.throttleCartId)
+  const throttleCartToken = useCartStore((s) => s.throttleCartToken)
   const getSubtotal = useCartStore((s) => s.getSubtotal)
   const clearCart = useCartStore((s) => s.clearCart)
   const recreateCart = useCartStore((s) => s.recreateCart)
@@ -364,6 +369,7 @@ export default function CheckoutPage() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           throttleCartId: throttleCartId ?? undefined,
+          throttleCartToken: throttleCartToken ?? undefined,
           items,
           customer: {
             email: form.email,
@@ -391,7 +397,17 @@ export default function CheckoutPage() {
         )
       }
 
-      const checkoutSession = (await res.json()) as CheckoutSession
+      const checkoutSession = (await res.json()) as CheckoutSession & {
+        confirmationToken?: string | null
+      }
+      // Held for the success page. Null when the store has no signing key,
+      // in which case the guest gets the confirmation without line items.
+      if (checkoutSession.confirmationToken) {
+        stashConfirmationToken(
+          checkoutSession.id,
+          checkoutSession.confirmationToken
+        )
+      }
       setSession(checkoutSession)
     } catch (error) {
       const message =
@@ -418,6 +434,10 @@ export default function CheckoutPage() {
               baseUrl={CHECKOUT_BASE_URL}
               parentOrigin={PARENT_ORIGIN_OVERRIDE}
               onSucceeded={({ orderId }) => {
+                // Re-key the token from the checkout session to the order
+                // before navigating. The token itself stays in
+                // sessionStorage and never enters the URL.
+                bindTokenToOrder(session.id, orderId)
                 clearCart()
                 router.push(`/checkout/success?order_id=${orderId}`)
               }}

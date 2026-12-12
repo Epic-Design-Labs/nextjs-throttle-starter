@@ -4,6 +4,8 @@ import { checkoutProvider } from "@/lib/checkout"
 import { ThrottleApiError } from "@/lib/throttle"
 import { RepriceError } from "@/lib/checkout/reprice"
 import type { Cart, CartItem } from "@/types"
+import { mintConfirmationToken } from "@/lib/orders/confirmation-token"
+import { verifyCartToken } from "@/lib/orders/cart-ownership"
 
 // `price` and `lineTotal` are accepted for the response's display subtotal
 // only. They are NOT trusted for charging: every line is re-priced from the
@@ -42,6 +44,7 @@ const BodySchema = z.object({
   cartId: z.string().optional(),
   /** Throttle cart UUID built up incrementally by useCartStore. */
   throttleCartId: z.string().uuid().optional(),
+  throttleCartToken: z.string().max(2000).optional(),
   items: z.array(ItemSchema).min(1),
   customer: z.object({
     email: z.string().email(),
@@ -88,6 +91,10 @@ export async function POST(req: NextRequest) {
     itemCount,
   }
 
+  const cartOwnershipProven =
+    Boolean(parsed.data.throttleCartId) &&
+    verifyCartToken(parsed.data.throttleCartToken, parsed.data.throttleCartId!)
+
   try {
     const origin = req.nextUrl.origin
     const session = await checkoutProvider.createSession(cart, {
@@ -98,7 +105,14 @@ export async function POST(req: NextRequest) {
         ...parsed.data.customer.shippingAddress,
         isDefault: true,
       },
-      throttleCartId: parsed.data.throttleCartId,
+      // Only pass the cart id through when the request can PROVE the cart
+      // is its own. Unproven, it is dropped and the provider builds a fresh
+      // cart - so naming a stranger's cart id gets you your own new cart,
+      // not their cart. Before this, it reused theirs and wrote this
+      // request's shipping address onto it.
+      throttleCartId: cartOwnershipProven
+        ? parsed.data.throttleCartId
+        : undefined,
       returnUrl: `${origin}/checkout/success`,
       cancelUrl: `${origin}/checkout`,
     })
@@ -112,7 +126,24 @@ export async function POST(req: NextRequest) {
     // addresses themselves from the account area, which writes browser-direct
     // under their own token.
 
-    return NextResponse.json(session, { status: 201 })
+    // Mint the guest's confirmation token here, where the cart this session
+    // belongs to is known and trusted because we just created the session for
+    // it. The order id does not exist yet - it arrives in the browser later,
+    // from the payment embed - which is why the token binds the cart instead.
+    //
+    // `null` when the store has no signing key: the guest then sees the
+    // confirmation without the itemisation, exactly as before, rather than
+    // being handed a token that proves nothing.
+    // Safe to sign now: the cart id below is either one the provider just
+    // created inside this request, or one whose ownership was proven above.
+    // A client-supplied id never reaches here unproven.
+    const cartId = session.metadata?.throttleCartId
+    const confirmationToken = cartId ? mintConfirmationToken(cartId) : null
+
+    return NextResponse.json(
+      { ...session, confirmationToken },
+      { status: 201 }
+    )
   } catch (error) {
     // A line that cannot be priced from the catalog is the buyer's problem to
     // see, not a 500: the variant is gone, inactive, or quote-only.
