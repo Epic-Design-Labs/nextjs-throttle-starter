@@ -15,7 +15,8 @@ import {
 } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { useCartStore } from "@/store/cart"
+import { isCartUnusableError, useCartStore } from "@/store/cart"
+import { cartTokenHeaders } from "@/lib/orders/cart-token-header"
 import { CartSummary } from "@/components/cart/cart-summary"
 import { DiscountInput } from "@/components/cart/discount-input"
 import { ThrottlePaymentEmbed } from "@/components/checkout/throttle-payment-embed"
@@ -178,7 +179,14 @@ export default function CheckoutPage() {
     const calc = (cartId: string) =>
       fetch(`/api/throttle/cart/${cartId}/shipping-tax`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: {
+          "content-type": "application/json",
+          // Read from the store at call time, not from the closure. The
+          // retry below runs against a cart recreateCart() just made, and
+          // this closure's `throttleCartToken` predates it - sending the old
+          // cart's proof would fail ownership on the very retry we need.
+          ...cartTokenHeaders(useCartStore.getState().throttleCartToken),
+        },
         body,
       })
 
@@ -196,18 +204,14 @@ export default function CheckoutPage() {
           const payload = (await res.json().catch(() => null)) as
             | { error?: { code?: string } }
             | null
-          // An unusable cart — converted to an order (409 cart_not_open) or
-          // missing for the active store (404, e.g. orphaned by an API env
-          // switch) — can't be recalculated. Rebuild a fresh cart from the
-          // local items and retry the calc inline against the new id (don't
-          // wait for the throttleCartId change to re-run the effect — that
-          // debounced re-run fires unreliably). Rebuild a given dead cart
-          // at most once.
-          const deadCart =
-            res.status === 404 ||
-            res.status === 409 ||
-            payload?.error?.code === "cart_not_open"
-          if (deadCart && !hasRecoveredRef.current) {
+          // An unusable cart — converted to an order, missing for the
+          // active store, or one we cannot prove is ours — can't be
+          // recalculated. Rebuild a fresh cart from the local items and
+          // retry the calc inline against the new id (don't wait for the
+          // throttleCartId change to re-run the effect — that debounced
+          // re-run fires unreliably). Rebuild a given dead cart at most
+          // once. The store owns the rule; see isCartUnusableError.
+          if (isCartUnusableError(res.status, payload) && !hasRecoveredRef.current) {
             hasRecoveredRef.current = true
             const newCartId = await recreateCart()
             res = await calc(newCartId)
@@ -260,7 +264,10 @@ export default function CheckoutPage() {
         `/api/throttle/cart/${throttleCartId}/shipping-tax`,
         {
           method: "PATCH",
-          headers: { "content-type": "application/json" },
+          headers: {
+            "content-type": "application/json",
+            ...cartTokenHeaders(useCartStore.getState().throttleCartToken),
+          },
           body: JSON.stringify({ methodId: method.id }),
         }
       )

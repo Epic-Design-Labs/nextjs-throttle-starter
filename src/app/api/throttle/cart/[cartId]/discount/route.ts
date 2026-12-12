@@ -7,6 +7,7 @@ import {
   removeDiscount,
 } from "@/lib/throttle"
 import { requireUuid } from "@/lib/http/validate"
+import { requireCartOwnership } from "@/lib/orders/cart-guard"
 
 const BodySchema = z.object({
   code: z.string().trim().min(1).max(128),
@@ -32,6 +33,10 @@ export async function POST(
   const { cartId: rawCartId } = await params
   const cartId = requireUuid(rawCartId, "cartId")
   if (cartId instanceof NextResponse) return cartId
+  // Before any backend call: an unproven id must cost nothing and must not
+  // reveal whether the cart is real.
+  const denied = requireCartOwnership(req, cartId)
+  if (denied) return denied
 
   let body: unknown
   try {
@@ -74,7 +79,7 @@ export async function POST(
 }
 
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ cartId: string }> }
 ) {
   const guard = notConfigured()
@@ -83,6 +88,10 @@ export async function DELETE(
   const { cartId: rawCartId } = await params
   const cartId = requireUuid(rawCartId, "cartId")
   if (cartId instanceof NextResponse) return cartId
+  // Before any backend call: an unproven id must cost nothing and must not
+  // reveal whether the cart is real.
+  const denied = requireCartOwnership(req, cartId)
+  if (denied) return denied
 
   try {
     const cart = await removeDiscount(cartId)

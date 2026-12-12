@@ -3,6 +3,7 @@ import { z } from "zod"
 import { env } from "@/lib/env"
 import { ThrottleApiError, removeCartItem, updateCartItem } from "@/lib/throttle"
 import { requireUuid } from "@/lib/http/validate"
+import { requireCartOwnership } from "@/lib/orders/cart-guard"
 
 // Quantity is the ONLY field the client may mutate. unitPrice / name /
 // referenceId are intentionally not editable from the request body —
@@ -29,6 +30,10 @@ export async function PATCH(
   const { cartId: rawCartId, itemId: rawItemId } = await params
   const cartId = requireUuid(rawCartId, "cartId")
   if (cartId instanceof NextResponse) return cartId
+  // Before any backend call: an unproven id must cost nothing and must not
+  // reveal whether the cart is real.
+  const denied = requireCartOwnership(req, cartId)
+  if (denied) return denied
   const itemId = requireUuid(rawItemId, "itemId")
   if (itemId instanceof NextResponse) return itemId
 
@@ -75,7 +80,7 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ cartId: string; itemId: string }> }
 ) {
   if (!configured()) {
@@ -87,6 +92,10 @@ export async function DELETE(
   const { cartId: rawCartId, itemId: rawItemId } = await params
   const cartId = requireUuid(rawCartId, "cartId")
   if (cartId instanceof NextResponse) return cartId
+  // Before any backend call: an unproven id must cost nothing and must not
+  // reveal whether the cart is real.
+  const denied = requireCartOwnership(req, cartId)
+  if (denied) return denied
   const itemId = requireUuid(rawItemId, "itemId")
   if (itemId instanceof NextResponse) return itemId
 
