@@ -277,10 +277,11 @@ This version has breaking changes — APIs, conventions, and file structure may 
   The id is a bearer name sitting in a URL, so `/api/throttle/cart/[cartId]/`
   items, discount and shipping-tax let anyone who learned a stranger's cart
   id add lines to it, change quantities, burn a single-use discount code, or
-  drive its shipping quote. `requireCartOwnership()` in
-  `src/lib/orders/cart-guard.ts` is the one place that decides, for the same
-  reason the consent check lives inside `track()`: a handler added later that
-  forgets the line is the bug, and six copies of a check drift. It runs
+  drive its shipping quote. `guardCartRequest()` in
+  `src/lib/orders/cart-guard.ts` is the one place that decides - ownership
+  first, then how often this cart may be worked on - for the same reason the
+  consent check lives inside `track()`: a handler added later that forgets
+  the line is the bug, and seven copies of a check drift. It runs
   BEFORE any backend call - not only so an unauthorised request costs
   nothing, but because a check that ran after the lookup would answer 404 for
   an invented cart id and something else for a real one, which is an
@@ -316,6 +317,32 @@ This version has breaking changes — APIs, conventions, and file structure may 
   routes can no longer be driven cross-site: a form post cannot set a custom
   header and an XHR that tries is preflighted. Ownership proof is also the
   CSRF defence.
+
+- **The cart limiter keys on the CART; every other limiter keys on the IP.**
+  That is deliberate and the exception is the point. A contact form protects
+  a mailbox, so one abuser is one address. The cart routes are the chattiest
+  in the store, and a mobile carrier or an office NAT puts hundreds of
+  unrelated shoppers behind one address - an IP-keyed limit there stops the
+  busiest carrier's customers from shopping, silently, in a way that looks
+  like the store is broken. Keying on the cart is only safe because the limit
+  runs AFTER ownership is proven: keyed on a cart id straight off the URL,
+  anyone could spend a stranger's budget and lock them out of their own cart,
+  which turns a rate limit into a denial of service aimed at one shopper.
+  `tests/unit/cart-rate-limit.test.ts` pins that ordering. Two IP-keyed
+  buckets remain, both for the same reason - no proven cart to key on:
+  `POST /api/throttle/cart`, the only route that allocates a backend resource
+  with no proof at all, and ownership REFUSALS, counted only when the guard
+  says no, so a shopper whose requests are proven never touches that bucket.
+
+- **A 429 is not an unusable cart.** `isCartUnusableError()` lists 403, 404
+  and 409 and must never grow a 429. A rebuild POSTs a new cart plus one
+  request per line, so a client that rebuilt on every refusal would turn the
+  rate limit into an amplifier pointed at the backend, which is the opposite
+  of what it is for. The limits themselves are set so a person never reaches
+  them: a limit a buyer trips is worse than no limit, because the failure is
+  silent and looks like the store. Raise `CREATE_LIMIT` in
+  `src/app/api/throttle/cart/route.ts` first if a busy fork sees shoppers
+  unable to start a cart - it is the IP-keyed one, so it is the one NAT hits.
 
 - **The starter backlog is kept outside this repo.** Findings distilled from
   client builds live in the team's internal notes, not in `docs/` - this
