@@ -43,6 +43,19 @@ export interface RateLimitResult {
 interface Bucket {
   count: number
   resetAt: number
+  /**
+   * The limit this bucket was created with.
+   *
+   * Stored per bucket because the scopes sharing this map do NOT share a
+   * limit - 5 for the contact form, 6 for search, 20 for an order
+   * confirmation or a cart ownership refusal, 30 for cart creation, 120 for
+   * work on a proven cart. "Is this client currently limited" is a question
+   * about the limit THEY were counted against, and answering it with
+   * whichever limit happened to arrive with the request that triggered a
+   * sweep is how a blocked client gets evicted and handed a fresh
+   * allowance.
+   */
+  limit: number
 }
 
 const buckets = new Map<string, Bucket>()
@@ -53,6 +66,14 @@ const buckets = new Map<string, Bucket>()
  * memory leak driven by a header.
  */
 const MAX_BUCKETS = 10_000
+
+/**
+ * Highest limit any live bucket was created with. Only a ceiling for the
+ * escalation loop below - the per-bucket check is what actually decides
+ * whether a bucket may go. Never lowered, which costs at most some wasted
+ * levels in a loop that already skips every bucket it must not touch.
+ */
+let highestLimitSeen = 0
 
 function evictExpired(now: number) {
   for (const [key, bucket] of buckets) {
@@ -80,11 +101,18 @@ let lastCapacityWarningAt = 0
  * mint enough keys locks out every legitimate new client. Step 2 is what
  * keeps those two failures apart.
  *
+ * "Limited" is measured against each bucket's OWN limit, never the limit of
+ * the caller who happened to trigger the sweep. The scopes here differ by a
+ * factor of twenty, so a sweep triggered on the highest-limit scope would
+ * otherwise walk straight through the blocked clients of every lower one and
+ * hand each of them a fresh allowance - a bypass reachable from a scope the
+ * victim never touched.
+ *
  * Reaching step 3 means 10,000 distinct clients are all actively rate
  * limited. That is a flood, and the honest answer at that point is a shared
  * limiter, not this one.
  */
-function hasRoomForNewKey(now: number, limit: number): boolean {
+function hasRoomForNewKey(now: number): boolean {
   if (buckets.size < MAX_BUCKETS) return true
 
   // The sweep is O(n). Throttle it so a sustained flood cannot turn every
@@ -101,14 +129,16 @@ function hasRoomForNewKey(now: number, limit: number): boolean {
   // the cost is minimised by taking the ones with the least to give back. A
   // flood produces count-1 buckets, which is exactly what the first pass
   // removes, so a real buyer part-way through their allowance is untouched
-  // in practice. `count >= limit` is never evicted at any level: that is the
-  // blocked client whose reset would be the actual bypass.
+  // in practice. `count >= bucket.limit` is never evicted at any level: that
+  // is the blocked client whose reset would be the actual bypass.
   const target = Math.ceil(MAX_BUCKETS / 10)
   let evicted = 0
 
-  for (let level = 1; level < limit && evicted < target; level++) {
+  for (let level = 1; level < highestLimitSeen && evicted < target; level++) {
     for (const [key, bucket] of buckets) {
       if (bucket.count !== level) continue
+      // Against ITS limit, not the caller's.
+      if (bucket.count >= bucket.limit) continue
       buckets.delete(key)
       if (++evicted >= target) break
     }
@@ -125,7 +155,7 @@ export function checkRateLimit(
 
   const existing = buckets.get(key)
   if (!existing || existing.resetAt <= now) {
-    if (!buckets.has(key) && !hasRoomForNewKey(now, limit)) {
+    if (!buckets.has(key) && !hasRoomForNewKey(now)) {
       // Every tracked client is actively limited. Refuse rather than reset
       // one of them. Warn at most once a minute, so this cannot itself turn
       // a flood into a log flood.
@@ -138,11 +168,17 @@ export function checkRateLimit(
       return { ok: false, remaining: 0, resetAt: now + windowMs }
     }
     const resetAt = now + windowMs
-    buckets.set(key, { count: 1, resetAt })
+    if (limit > highestLimitSeen) highestLimitSeen = limit
+    buckets.set(key, { count: 1, resetAt, limit })
     return { ok: true, remaining: limit - 1, resetAt }
   }
 
   existing.count += 1
+  // `existing.limit` is deliberately not refreshed. Every key here is
+  // scope-prefixed and a scope has one limit, so a key cannot legitimately
+  // arrive with two - and changing a limit means a redeploy, which starts
+  // with an empty map. Code for a case that cannot happen reads as
+  // protection and is never exercised.
   const remaining = Math.max(0, limit - existing.count)
   return { ok: existing.count <= limit, remaining, resetAt: existing.resetAt }
 }
@@ -186,6 +222,7 @@ export function resetRateLimitsForTests(): void {
   buckets.clear()
   lastSweepAt = 0
   lastCapacityWarningAt = 0
+  highestLimitSeen = 0
 }
 
 /** Test seam: how many keys are currently tracked. */

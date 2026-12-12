@@ -344,6 +344,22 @@ This version has breaking changes — APIs, conventions, and file structure may 
   `src/app/api/throttle/cart/route.ts` first if a busy fork sees shoppers
   unable to start a cart - it is the IP-keyed one, so it is the one NAT hits.
 
+- **One bucket map, limits that differ by twenty times.** `src/lib/http/
+  rate-limit.ts` is shared by every scope: 5 for the contact form, 6 for
+  search, 20 for an order confirmation or a cart ownership refusal, 30 for
+  cart creation, 120 for work on a proven cart. Its one rule is that a bucket
+  which is ALREADY limited is never evicted, because resetting a blocked
+  client is the bypass the design exists to prevent - and that rule has to be
+  read against the limit the bucket was CREATED with, which is why `Bucket`
+  carries its own `limit`. Read against the limit of whichever caller
+  triggered the sweep, a request on the highest-limit scope walks straight
+  through the blocked clients of every lower one and hands each a fresh
+  allowance, from a scope the victim never touched. The bug was latent the
+  moment the limits stopped matching and only became worth reaching when the
+  cart routes added a 120. Adding a scope with a bigger limit is safe now;
+  adding one that compares against anything but `bucket.limit` is not.
+  `tests/unit/contact-hardening.test.ts` holds the line.
+
 - **The starter backlog is kept outside this repo.** Findings distilled from
   client builds live in the team's internal notes, not in `docs/` - this
   repository is public, so nothing here may name a client, their domain, their
