@@ -33,10 +33,11 @@ function CheckoutSuccessContent() {
   // order id and the secret key, and the ownership check it tried to do was
   // only as good as a session the server no longer has.
   //
-  // A guest sees the confirmation without the itemisation - the order exists
-  // and they have its number, but nothing here can prove the page belongs to
-  // them. Showing a guest their line items needs a signed, order-bound
-  // confirmation token minted at checkout; that is still to build.
+  // A guest has no such token, so they redeem a signed one minted at
+  // checkout. It binds the CART rather than the order: at mint time the
+  // server knows the cart and the order does not exist yet. See the effect
+  // below - without a token the guest still gets the order number, just not
+  // the itemisation.
   const { isAuthenticated } = useAuth()
   const { data: accountOrder, isLoading, error } = useOrder(orderId ?? "")
 
