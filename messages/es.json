@@ -67,6 +67,8 @@
     "info": "INFO",
     "openMenu": "Abrir menú",
     "openCart": "Abrir carrito",
+    "openCartWithCount": "Abrir carrito, {count, plural, one {# artículo} other {# artículos}}",
+    "cartItemCount": "{count, plural, =0 {El carrito está vacío} one {# artículo en el carrito} other {# artículos en el carrito}}",
     "searchProducts": "Buscar productos",
     "wishlist": "Lista de deseos",
     "accountMenu": "Menú de cuenta",

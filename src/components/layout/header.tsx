@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils"
 import { fallbackShopLinks, staticMenuSections } from "@/lib/navigation"
 import { siteConfig } from "@/lib/config"
 import { useTranslations } from "next-intl"
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import type { Category } from "@/types"
 import { useCartStore } from "@/store/cart"
 import { UserButton } from "@usethrottle/auth/components"
@@ -59,12 +59,35 @@ export function Header({ categories = [] }: HeaderProps) {
   const [searchOpen, setSearchOpen] = useState(false)
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null)
   const openCart = useCartStore((s) => s.openCart)
-  const getItemCount = useCartStore((s) => s.getItemCount)
+  // Select the COUNT, not `getItemCount`. A selector that returns a store
+  // function returns the same reference on every change, so this component
+  // never re-rendered when the cart did and the header badge stayed at
+  // whatever it read on load. Calling it inside the selector returns a
+  // number, which zustand compares by value.
+  const cartItemCount = useCartStore((s) => s.getItemCount())
   const { isAuthenticated } = useAuth()
 
   const [mounted, setMounted] = useState(false)
   useEffect(() => setMounted(true), [])
-  const itemCount = mounted ? getItemCount() : 0
+  const itemCount = mounted ? cartItemCount : 0
+
+  // The badge is only in the DOM above zero, so when it carried the live
+  // region the first item added to an empty cart changed nothing a screen
+  // reader was watching. This region is always present instead, and stays
+  // empty until the count changes while the page is open - populated on
+  // mount it would read the cart out on every navigation.
+  const [cartAnnouncement, setCartAnnouncement] = useState("")
+  const lastCount = useRef<number | null>(null)
+  useEffect(() => {
+    if (!mounted) return
+    if (lastCount.current === null) {
+      lastCount.current = cartItemCount
+      return
+    }
+    if (lastCount.current === cartItemCount) return
+    lastCount.current = cartItemCount
+    setCartAnnouncement(t("cartItemCount", { count: cartItemCount }))
+  }, [mounted, cartItemCount, t])
 
   // Cmd+K / Ctrl+K to open search
   useEffect(() => {
@@ -222,20 +245,25 @@ export function Header({ categories = [] }: HeaderProps) {
           <button
             onClick={openCart}
             className="relative inline-flex h-10 w-10 items-center justify-center rounded-md hover:bg-accent"
-            aria-label={t("openCart")}
+            aria-label={
+              itemCount > 0
+                ? t("openCartWithCount", { count: itemCount })
+                : t("openCart")
+            }
           >
-            <ShoppingBag className="h-5 w-5" />
+            <ShoppingBag className="h-5 w-5" aria-hidden="true" />
             {itemCount > 0 && (
               <span
                 className="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-foreground text-[10px] font-medium text-background"
-                aria-live="polite"
-                aria-atomic="true"
-                aria-label={`${itemCount} ${itemCount === 1 ? "item" : "items"} in cart`}
+                aria-hidden="true"
               >
                 {itemCount > 9 ? "9+" : itemCount}
               </span>
             )}
           </button>
+          <span className="sr-only" aria-live="polite" aria-atomic="true">
+            {cartAnnouncement}
+          </span>
         </div>
       </div>
     </header>
